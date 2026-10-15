@@ -4,7 +4,7 @@ This file captures the conventions to follow when working in this repo. They mat
 
 ## Repository tooling
 
-- `bin/lint-skill` checks the skill's consistency: paths in prose exist, no file is orphaned, `SKILL.md` lists exactly the files on disk, workflows are numbered `00..NN` without gaps and open with the shared header, `Step N` headers run `1..N`, the version-guide chain has no gaps, and guide entries are not numbered or referenced by number. Run it before every commit; CI runs it too. Plain Ruby, no gems.
+- `bin/lint-skill` checks the skill's consistency: paths in prose exist, no file is orphaned, `SKILL.md` lists exactly the files on disk, workflows are numbered `00..NN` without gaps and open with the shared header, `Step N` headers run `1..N`, the version-guide chain has no gaps, guide entries are not numbered or referenced by number, and each guide has the shared sections with a quick-reference table whose rows quote headings that exist. Run it before every commit; CI runs it too. Plain Ruby, no gems.
 
 ## No CHANGELOG
 

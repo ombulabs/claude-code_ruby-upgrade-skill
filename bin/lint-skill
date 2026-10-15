@@ -185,6 +185,47 @@ markdown_files.each do |f|
   end
 end
 
+# ---------------------------------------------------------------------------
+# 9. Version guides follow the shared format
+# ---------------------------------------------------------------------------
+# Header without difficulty or time estimates, the three priority sections,
+# and a closing symptom table whose rows quote headings that exist in the
+# same guide, so a symptom always leads to an entry.
+GUIDE_SECTIONS = [
+  /^\*\*Sources:\*\* /,
+  /^## Breaking Changes$/,
+  /^### 🔴 HIGH PRIORITY$/,
+  /^### 🟡 MEDIUM PRIORITY$/,
+  /^### 🟢 LOW PRIORITY$/,
+  /^## Common Issues \(Quick Reference\)$/,
+].freeze
+
+Dir.glob(File.join(GUIDES, "*.md")).sort.each do |f|
+  text = File.read(f)
+  positions = GUIDE_SECTIONS.map { |re| text =~ re }
+  if positions.any?(&:nil?)
+    missing = GUIDE_SECTIONS.zip(positions).select { |_, p| p.nil? }.map { |re, _| re.source }
+    err(f, "guide is missing #{missing.join(', ')}")
+    next
+  end
+  err(f, "guide sections are out of order") unless positions == positions.sort
+  err(f, "remove the Difficulty / Estimated Time line from the header") if text.match?(/^\*\*(Difficulty|Estimated Time):\*\*/)
+
+  headings = text.scan(/^#### (.+)$/).flatten.map(&:strip)
+  table = text[/^## Common Issues \(Quick Reference\)$.*\z/m]
+  table.each_line do |line|
+    next unless line.start_with?("| ") && !line.start_with?("| Symptom")
+
+    cells = line.split(/(?<!\\)\|/)
+    see = cells[2].to_s
+    quoted = see[/"([^"]+)"/, 1]
+    next if quoted.nil? # a row may point at a file instead
+
+    heading = quoted.gsub("\\|", "|")
+    err(f, "quick-reference row points at \"#{heading}\", which is not a heading in this guide") unless headings.include?(heading)
+  end
+end
+
 if $errors.empty?
   puts "lint-skill: OK"
 else
