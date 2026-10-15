@@ -100,6 +100,8 @@ This table is for rough hop-distance planning only. Always check the specific ve
 - `references/deprecation-warnings-reference.md` - How to turn on and read Ruby's own deprecation warnings. Load in Workflow 02.
 - `references/known-gotchas-reference.md` - Verified issues from real Ruby upgrades. Load in Workflows 03, 05 and 06.
 - `references/multi-hop-strategy-reference.md` - Planning several hops, and the explicit skip-ahead exception.
+- `references/legacy-gotchas-reference.md` - Gems of the Ruby 1.9 to 2.x, Rails 3.x era that break on newer Rubies (test stack, native extensions, unmaintained gems). Load in Workflows 03, 05 and 06 when the app runs Ruby 2.x or older.
+- `references/legacy-ruby-docker-reference.md` - Getting each old Ruby running in Docker: OpenSSL, Bundler and RubyGems per Ruby, one image per hop. Load when the app runs Ruby 2.6 or older, or when the base image changes.
 
 ### Report Templates
 - `templates/upgrade-report-template.md`
