@@ -20,6 +20,16 @@ Only when the user explicitly asks for it, and typically for one of:
 - A spike, exercise, or throwaway environment, not a production system with real users.
 - An app the user has already audited by other means (e.g. a very recent, thorough test-suite pass and manual review) and is knowingly accepting the risk to save time.
 
+## Legacy Apps: Grouping End-of-Life Minors
+
+An app on Ruby 1.9 or 2.x faces ten or more minors to 3.3, all of them end-of-life up to 3.2. One branch and one gate per minor is the safe default; grouping is acceptable when the user asks for it, with these rules:
+
+- **Read every intermediate guide**, and end a group at any hop whose guide has a HIGH entry the app hits, so that change lands in a hop of its own.
+- **End groups where the environment must change:** the OpenSSL line a Ruby builds against, the newest Bundler it can run, Psych 4 at 3.1 (see `references/legacy-ruby-docker-reference.md`).
+- **One branch per group, stacked** on the previous group, so a failure points at one group, and each group passes the full gate (Workflows 05 and 06) before the next starts.
+
+Example from a real upgrade of a Rails 3.2 app, five branches: 1.9.3 → 2.3 (rspec 2.14 had to move first) → 2.5 (still on the original base image and its OpenSSL 1.0.1) → 2.7 (the warning release for 3.0) → 3.1 (Psych 4; the base moved to OpenSSL 1.1, since Ruby 3.1 needs 1.0.2 or later) → 3.3 (the 3.4 warnings, which need Bundler 2.5; the base moved to a current OS with OpenSSL 3).
+
 ## How to Run a Multi-Hop Upgrade
 
 1. **State the sequential default and what's being traded away.** Don't silently comply with a multi-hop request — confirm the user understands skipped hops mean skipped deprecation-warning coverage for the skipped minors.

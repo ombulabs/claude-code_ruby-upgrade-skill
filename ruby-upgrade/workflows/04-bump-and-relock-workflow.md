@@ -13,12 +13,18 @@
 
 - `Gemfile` / `.ruby-version` (and the image, if the app runs in Docker) on the target Ruby
 - A `Gemfile.lock` that resolves on the target Ruby
+- The list of every gem whose locked version changed, each one intended
 
 ## Gates (must be true before the next workflow that runs)
 
 - `bundle install` succeeds on the target Ruby.
+- Every gem version that changed in `Gemfile.lock` was meant to change.
 
-## Step 1: Bump the pin
+## Step 1: Land what runs on both Rubies first
+
+Gem bumps, code fixes for the warnings Workflow 02 found, a base image or Bundler move: anything that also works on the current Ruby goes in its own commit before the bump, verified on the current Ruby against the baseline. The bump commit then carries only what has to move with the Ruby, and a failure after it has fewer suspects.
+
+## Step 2: Bump the pin
 
 ```ruby
 # Gemfile
@@ -27,7 +33,7 @@ ruby "3.0.7"  # was "2.7.8": one minor at a time, latest patch of the target min
 
 Bump `.ruby-version` (and the `Dockerfile` base image, if any) to the same version. The remaining pins (CI, `.tool-versions`) are reconciled in Workflow 07.
 
-## Step 2: Relock on the target Ruby
+## Step 3: Relock on the target Ruby
 
 ```bash
 bundle lock
@@ -36,6 +42,16 @@ bundle install
 
 If `bundle lock` reports a conflict, it names the blocking gem and its requirement directly: resolve it as Workflow 03 Step 4 describes, then retry.
 
-## Step 3: Re-run the bump until it resolves
+## Step 4: Diff every locked version
 
-Each resolved conflict can surface the next one. Repeat Step 2 until `bundle install` succeeds, then proceed to Workflow 05 (`workflows/05-boot-smoke-test-workflow.md`).
+Compare every gem version in `Gemfile.lock` before and after, not only the gems you meant to change:
+
+```bash
+diff <(git show HEAD:Gemfile.lock | grep -E '^    [^ ]+ \(') <(grep -E '^    [^ ]+ \(' Gemfile.lock)
+```
+
+A bump can move a gem you did not touch through a shared dependency. In one upgrade, moving i18n for Psych 4 also moved a payment gem across 35 minor versions, because the old payment gem capped i18n; nothing failed, and only this diff showed it. For each unintended change: pin the gem back, or accept it explicitly with its own verification.
+
+## Step 5: Re-run the bump until it resolves
+
+Each resolved conflict can surface the next one. Repeat Steps 3 and 4 until `bundle install` succeeds, then proceed to Workflow 05 (`workflows/05-boot-smoke-test-workflow.md`).
