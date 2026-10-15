@@ -64,8 +64,19 @@ Capture: total examples/tests, passing, failing, pending/skipped, and the wall-c
 A failing set is only a usable gate if it is the same on every run.
 
 1. Run the suite twice in a row with the same seed. If the failing examples differ, find the nondeterminism before anything else: a cache the test environment shares with development (use `:null_store` in test), an order dependency (a fixed order or `--seed` while pinning), time or time zone dependence, or data left over from an earlier run (reset the test database before each run).
-2. Save the IDs of the failing examples, not just the count: two runs can both have 345 failures and not the same 345. With RSpec, `--format json --out baseline.json` records each example's `id` and `status`.
+2. Save the IDs of the failing examples, not just the count: two runs can both have 345 failures and not the same 345.
 3. From now on the gate is: no example fails that the baseline did not, and every baseline failure that starts passing is noted (it may be a fix, or a test that stopped running).
+
+With RSpec (2.14 or later), `scripts/failing_set.rb` does steps 2 and 3:
+
+```bash
+bundle exec rspec --format json --out run.json
+ruby <skill-dir>/scripts/failing_set.rb record run.json baseline.txt
+# at every later gate
+ruby <skill-dir>/scripts/failing_set.rb compare run.json baseline.txt
+```
+
+`compare` exits non-zero on a new failure or when fewer examples ran.
 
 Keep the count of examples in the baseline too. A hop that loses examples silently (a spec file that no longer loads, a suite that stops early) can "pass" the failing-set gate.
 

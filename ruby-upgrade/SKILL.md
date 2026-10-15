@@ -118,6 +118,14 @@ This table is for rough hop-distance planning only. Always check the specific ve
 - `references/legacy-gotchas-reference.md` - Gems of the Ruby 1.9 to 2.x, Rails 3.x era that break on newer Rubies (test stack, native extensions, unmaintained gems). Load in Workflows 03, 05 and 06 when the app runs Ruby 2.x or older.
 - `references/legacy-ruby-docker-reference.md` - Getting each old Ruby running in Docker: OpenSSL, Bundler and RubyGems per Ruby, one image per hop. Load when the app runs Ruby 2.6 or older, or when the base image changes.
 
+### Scripts (run with the app's Ruby, any version from 1.9.3; standard library only)
+- `scripts/ruby_limits.rb` - Locked gems whose declared `required_ruby_version` excludes the target. Workflow 03 Step 1. Needs network.
+- `scripts/removed_api_scan.rb` - APIs the hop removes, in the app and the bundle. Workflow 03 Step 2.
+- `scripts/lock_diff.rb` - Every locked version that changed. Workflow 04 Step 4.
+- `scripts/failing_set.rb` - Pins and compares the failing examples of a red suite. Workflow 01 Step 5.
+
+Each takes `--self-test`. `<skill-dir>` in the workflows is this skill's directory.
+
 ### Report Templates
 - `templates/upgrade-report-template.md`
 

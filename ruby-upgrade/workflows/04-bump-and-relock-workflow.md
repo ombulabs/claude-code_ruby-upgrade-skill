@@ -40,15 +40,17 @@ bundle lock
 bundle install
 ```
 
-If `bundle lock` reports a conflict, it names the blocking gem and its requirement directly: resolve it as Workflow 03 Step 4 describes, then retry.
+If `bundle lock` reports a conflict, it names the blocking gem and its requirement directly: resolve it as Workflow 03 Step 5 describes, then retry.
 
 ## Step 4: Diff every locked version
 
 Compare every gem version in `Gemfile.lock` before and after, not only the gems you meant to change:
 
 ```bash
-diff <(git show HEAD:Gemfile.lock | grep -E '^    [^ ]+ \(') <(grep -E '^    [^ ]+ \(' Gemfile.lock)
+ruby <skill-dir>/scripts/lock_diff.rb --git HEAD Gemfile.lock
 ```
+
+`scripts/lock_diff.rb` lists every gem whose locked version changed, was added or was removed; it also takes two lockfile paths.
 
 A bump can move a gem you did not touch through a shared dependency. In one upgrade, moving i18n for Psych 4 also moved a payment gem across 35 minor versions, because the old payment gem capped i18n; nothing failed, and only this diff showed it. For each unintended change: pin the gem back, or accept it explicitly with its own verification.
 

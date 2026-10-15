@@ -17,3 +17,4 @@ jobs:
         with:
           ruby-version: "3.3"
       - run: ruby bin/lint-skill
+      - run: for s in ruby-upgrade/scripts/*.rb; do ruby "$s" --self-test || exit 1; done
