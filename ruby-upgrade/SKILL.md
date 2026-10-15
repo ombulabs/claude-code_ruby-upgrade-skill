@@ -1,6 +1,6 @@
 ---
 name: ruby-upgrade
-description: Plan and execute Ruby version upgrades one minor version at a time. Use when upgrading a Ruby application's Ruby version, planning a multi-hop Ruby upgrade, or auditing a Gemfile for Ruby-version blockers. Based on FastRuby.io methodology -- incremental, one hop at a time, verify before moving on.
+description: Plans and executes Ruby version upgrades one minor version at a time, from Ruby 1.9.3 through 4.0 - latest-patch check, test baseline, deprecation sweep, audit of the gems that block the target Ruby, boot smoke test and landing. Use whenever the user wants to upgrade or bump an app's Ruby version, plan a multi-hop Ruby upgrade, find what breaks or which gems block a newer Ruby, fix Ruby deprecation or keyword-argument warnings, or get an old Ruby (1.9, 2.x) running in Docker, even if they only mention .ruby-version, a Dockerfile base image, or an error that appeared after a Ruby bump. Companion of the rails-upgrade skill; based on the FastRuby.io methodology.
 ---
 
 # Ruby Upgrade Skill
@@ -8,7 +8,7 @@ description: Plan and execute Ruby version upgrades one minor version at a time.
 ## Skill Identity
 
 - **Name:** Ruby Upgrade Assistant
-- **Purpose:** Plan and execute Ruby interpreter version upgrades, one minor version at a time
+- **Purpose:** Plan and execute Ruby interpreter version upgrades, one minor version at a time, from 1.9.3 through 4.0
 - **Skill Type:** Modular with external workflows, version guides, and reference material
 - **Upgrade Strategy:** Sequential only (no version skipping, by default)
 - **Methodology:** FastRuby.io upgrade philosophy — incremental, deprecation-first, verify before moving on — applied to the Ruby interpreter itself rather than to Rails
@@ -72,7 +72,14 @@ Multi-hop is allowed **only when the user explicitly asks for it**, typically be
 
 | From | To | Notable removals / floor-relevant changes |
 |------|-----|--------------------------------------------|
-| 2.6.x | 2.7.x | Warnings for most of what 3.0 removes, including keyword-argument separation; taint methods stop doing anything; deprecation warnings on by default in 2.7.0/2.7.1, off from 2.7.2 |
+| 1.9.3 | 2.0.x | `iconv` and Syck removed; `respond_to?` false for protected methods; `String#lines` returns an array; source files default to UTF-8 |
+| 2.0.x | 2.1.x | `private` inside an `eval` string stops leaking out; GC tuning variables renamed; `curses` removed |
+| 2.1.x | 2.2.x | minitest and test-unit leave the standard library; `TRAP_BEG` and other C APIs removed; circular default arguments become `nil` |
+| 2.2.x | 2.3.x | rspec-core before 2.14 fails every spec; `did_you_mean` changes error messages; `rake` and `net-telnet` leave the standard library |
+| 2.3.x | 2.4.x | `Fixnum`/`Bignum` merge into `Integer` (C extensions using `rb_cFixnum` fail); `BigDecimal#to_s` lowercase; Unicode case mapping; OpenSSL 1.1 supported |
+| 2.4.x | 2.5.x | Top-level constant lookup removed (`Foo::Bar` no longer finds `::Bar`); `mathn` removed |
+| 2.5.x | 2.6.x | `File.read("\| cmd")` stops running commands; `else` without `rescue` is a syntax error; BigDecimal frozen, `BigDecimal.new` warns |
+| 2.6.x | 2.7.x | `BigDecimal.new` removed; circular default arguments are a syntax error; warnings for most of what 3.0 removes; deprecation warnings on by default in 2.7.0/2.7.1, off from 2.7.2 |
 | 2.7.x | 3.0.x | Keyword arguments separated from positional hashes; `Proc.new`/`proc` without a block raise; `URI.escape` removed; open-uri stops redefining `Kernel#open`; `webrick` removed; `rexml`/`rss` become bundled gems; `$SAFE` becomes a plain global |
 | 3.0.x | 3.1.x | Psych 4 (`YAML.load` is `safe_load`); `net-smtp`/`net-imap`/`net-pop`/`net-ftp`/`matrix`/`prime`/`debug` become bundled gems |
 | 3.1.x | 3.2.x | `File.exists?`, `Dir.exists?`, `Kernel#=~`, taint methods, `Fixnum`/`Bignum`, `Random::DEFAULT` removed; `Struct` takes keywords without `keyword_init`; `Data.define` added |

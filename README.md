@@ -1,6 +1,6 @@
 # Ruby Upgrade Assistant Skill
 
-A Claude Code skill that helps you upgrade the Ruby version of an application, one minor version at a time, from Ruby 2.7 through 4.0.
+A Claude Code skill that helps you upgrade the Ruby version of an application, one minor version at a time, from Ruby 1.9.3 through 4.0.
 
 ## What Does This Skill Do?
 
@@ -13,6 +13,8 @@ The Ruby Upgrade Assistant walks an application through each Ruby hop (e.g. 3.1 
 - **Landing checklist**, so `.ruby-version`, the Gemfile, the Docker image and CI all agree
 
 It follows a sequential strategy: one minor version per hop (2.7 → 3.0 → 3.1 → …), never skipping versions unless you explicitly ask for it.
+
+For apps still on Ruby 1.9 or 2.x it also covers getting each old Ruby running in Docker (OpenSSL, Bundler and RubyGems per Ruby) and the gems of that era that break on each hop.
 
 ## Companion of rails-upgrade
 
@@ -35,6 +37,7 @@ In Claude Code, open your application's directory and ask in plain language:
 
 ```
 "Upgrade this app from Ruby 3.1 to 3.2"
+"This app is on Ruby 1.9.3, plan the path to 3.3"
 "Plan the Ruby upgrade from 2.7 to 3.3"
 "Which gems block us from moving to Ruby 3.4?"
 ```
