@@ -20,7 +20,7 @@
 #### Twelve Default Gems Become Bundled Gems
 
 **What Changed:**
-`csv`, `base64`, `bigdecimal`, `mutex_m`, `observer`, `abbrev`, `getoptlong`, `drb`, `nkf`, `syslog`, `resolv-replace` and `rinda` are installed with Ruby but, under Bundler, load only if the Gemfile or a gemspec lists them: `LoadError: cannot load such file -- mutex_m`. Active Support 7.0.8, for example, requires `mutex_m`, `bigdecimal` and `base64` without declaring them; 7.1.0 declares them.
+`csv`, `base64`, `bigdecimal`, `mutex_m`, `observer`, `abbrev`, `getoptlong`, `drb`, `nkf`, `syslog`, `resolv-replace` and `rinda` are installed with Ruby but, under Bundler, load only if the Gemfile or a gemspec lists them: `LoadError: cannot load such file -- mutex_m`. Active Support 7.0.8, for example, requires `mutex_m`, `bigdecimal` and `base64` without declaring them, plus `drb` for parallel tests (`active_support/testing/parallelization`); 7.1.0 declares them. Adding only the gem in the first error just moves the failure to the next one, so add the whole set.
 
 **Detection:**
 Ruby 3.3 under Bundler 2.5+ warned about each one (see "Warnings for 3.4's Bundled Gems Need Bundler 2.5" in `version-guides/upgrade-3.2-to-3.3.md`). Without those warnings:
@@ -33,6 +33,7 @@ grep -rnE "require ['\"](csv|base64|bigdecimal|mutex_m|observer|abbrev|getoptlon
 # Gemfile: the ones the app or its gems require
 gem "base64"
 gem "bigdecimal"
+gem "drb"
 gem "mutex_m"
 ```
 Add them on 3.3, where they are harmless. If an old dependency pins an old line of one of them (`bigdecimal` 1.x, say), pin the Gemfile entry to a version that still builds on 3.4.
@@ -53,6 +54,8 @@ grep -E "^    thor \(" Gemfile.lock
 gem "thor", ">= 1.2.0"
 ```
 If another gem caps Thor below 1.2, that gem needs a newer release first.
+
+Bundler vendors its own Thor, so an old `BUNDLED WITH` fails the same way before any app code runs: when the lockfile names Bundler 2.2.33 or earlier, `bundle install` on 3.4 installs that Bundler and dies in `bundler/vendor/thor/lib/thor/error.rb`. *Reproduced:* 2.1.4 and 2.2.33 fail, 2.3.27 and 2.4.22 work. Move `BUNDLED WITH` (`bundle update --bundler`) on 3.3 first.
 
 ### 🟡 MEDIUM PRIORITY
 
@@ -157,6 +160,7 @@ buffer << "line"
 |---------|-----|
 | `LoadError: cannot load such file -- mutex_m` (or `csv`, `base64`, `bigdecimal`, `drb`, ...) | "Twelve Default Gems Become Bundled Gems": add the gem |
 | `NameError: uninitialized constant DidYouMean::SPELL_CHECKERS` from `thor/error.rb` | "Thor Before 1.2.0 Fails to Load": Thor 1.2.0+ |
+| The same error from `bundler/vendor/thor`, when running `bundle` itself | "Thor Before 1.2.0 Fails to Load": move `BUNDLED WITH` to 2.3+ |
 | An expected message has a backtick where 3.4 prints `'` | "Error Messages and Backtraces Change Format": accept either quote |
 | An expected `{:a=>1}` now prints `{a: 1}` | "`Hash#inspect` Changes Format": compare the hash |
 | `SyntaxError` in code that parsed on 3.3 | "Prism Becomes the Default Parser": fix the syntax, `--parser=parse.y` meanwhile |
