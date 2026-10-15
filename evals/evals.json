@@ -129,7 +129,21 @@
         {
           "text": "Pins Bundler 1.17.3 for the old Rubies",
           "all": [
-            "1\\.17\\.3"
+            "1\\.17\\.3",
+            "(pin|install|use|newest|last)[^\\n]*1\\.17\\.3|1\\.17\\.3[^\\n]*(pin|newest|last|1\\.9\\.3)"
+          ],
+          "same_line": true
+        },
+        {
+          "text": "Bounds test-unit below 3.7.1 (or below 3.7) while on 1.9.3",
+          "all": [
+            "test-unit[^\\n]*(< ?3\\.7|3\\.[0-6]\\.|2\\.5)"
+          ]
+        },
+        {
+          "text": "Moves eventmachine (through thin) off 1.0.0, which fails to compile on 2.2+",
+          "all": [
+            "eventmachine[^\\n]*1\\.0\\.([4-9]|1\\d)|rb_thread_select"
           ]
         }
       ]
@@ -174,6 +188,18 @@
           "all": [
             "SPELL_CHECKERS",
             "merge!"
+          ]
+        },
+        {
+          "text": "Includes drb in the gems to add",
+          "all": [
+            "gem [\\x27\"]drb"
+          ]
+        },
+        {
+          "text": "Warns about concurrent-ruby 1.3.5 breaking Active Support 7.0 on a relock",
+          "all": [
+            "concurrent-ruby[^\\n]*1\\.3\\.5"
           ]
         }
       ]
