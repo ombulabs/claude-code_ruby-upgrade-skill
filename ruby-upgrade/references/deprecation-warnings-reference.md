@@ -6,7 +6,7 @@ How to surface what the *current* Ruby already warns about regarding removals sc
 
 ## Why This Matters
 
-Ruby doesn't print deprecation warnings by default — `$VERBOSE` (equivalently `Warning[:deprecated]`) is off in a normal run. That means an app can be silently accumulating calls to soon-to-be-removed APIs with zero visibility, right up until the version bump turns every one of them into a hard failure at once. Turning warnings on *before* bumping converts "discover N breakages simultaneously on the new Ruby" into "fix N warnings one at a time on the Ruby you're already running, with a green test suite as ground truth the whole way."
+Ruby doesn't print deprecation warnings by default: `Warning[:deprecated]` is false in a normal run on 2.7.2 and later (2.7.0 and 2.7.1 printed them). That means an app can be silently accumulating calls to soon-to-be-removed APIs with zero visibility, right up until the version bump turns every one of them into a hard failure at once. Turning warnings on *before* bumping converts "discover N breakages simultaneously on the new Ruby" into "fix N warnings one at a time on the Ruby you're already running, with a green test suite as ground truth the whole way."
 
 ---
 
@@ -94,7 +94,7 @@ Every warning names a file. Two buckets:
 The single most consequential Ruby deprecation sweep in recent history, because Ruby 2.7 was deliberately built to warn about most of what 3.0 would break. Two categories dominate:
 
 1. **Keyword argument / positional hash separation.** By far the largest volume of warnings on most codebases. A method call passing a trailing hash where the method itself declares keyword arguments (or vice versa) prints a warning naming the exact call site. This is *the* headline Ruby 3.0 change — budget real time for it on any app that hasn't already been swept.
-2. **Everything else scheduled for removal in 3.0** — `Proc.new` with no explicit block, `$SAFE`, `Fixnum`/`Bignum` (already unified into `Integer`, but old code referencing the constants directly warns), and others. See `references/known-gotchas-reference.md` for confirmed real examples of what happens when these aren't caught before the bump. Note: `URI.escape`/`URI.unescape` were deprecated since 2.7 but did **not** consistently emit a `-W:deprecated`-category warning across all 2.7 patches — grep gem source directly for these two method names if you suspect an old gem in your dependency tree does file/URL handling, rather than relying on the warning sweep alone to catch them.
+2. **Everything else 3.0 removes or changes**: `Proc.new`/`proc` capturing the caller's block, `URI.escape`, `Kernel#open` on a URL through open-uri, `$SAFE`. 2.7 also warns about `Fixnum`/`Bignum` and `Object#=~`, which 3.0 still accepts and 3.2 removes. See `references/known-gotchas-reference.md` for confirmed real examples of what happens when these aren't caught before the bump. Note: `URI.escape` warns (`URI.escape is obsolete`) on every call in 2.7, with or without `-W:deprecated`, but only on code paths the suite runs. Grep gem sources for `URI.escape` / `URI.unescape` too, since old gems call them on paths tests rarely reach (URL generation for uploads, for example).
 
 Later hops (3.0→3.1, 3.1→3.2, etc.) have their own, smaller deprecation surfaces — repeat this same sweep at every hop rather than assuming 2.7→3.0's warnings were a one-time special case. See the relevant `version-guides/upgrade-X.Y-to-X.Z.md` file for what each specific hop's own sweep tends to surface.
 

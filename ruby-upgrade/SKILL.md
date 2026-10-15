@@ -72,13 +72,13 @@ Multi-hop is allowed **only when the user explicitly asks for it**, typically be
 
 | From | To | Notable removals / floor-relevant changes |
 |------|-----|--------------------------------------------|
-| 2.6.x | 2.7.x | Deprecation warnings added for most of what 3.0 removes; keyword-argument separation warnings begin |
-| 2.7.x | 3.0.x | Keyword arguments fully separated from positional hashes; `Proc.new` with no block removed; `$SAFE` removed; bundled default gems begin moving out of implicit stdlib |
-| 3.0.x | 3.1.x | `Time#+`/`Time#-` behavior tightened around fractional seconds; more stdlib libraries become bundled (not default) gems; `Struct.new` keyword_init inference changes |
-| 3.1.x | 3.2.x | `Data.define` added; `it` block-arg experiment introduced later in the series; WeakMap/WeakRef changes; further bundled-gem migrations |
-| 3.2.x | 3.3.x | New default Prism parser groundwork; `it` implicit block parameter stabilizes; YJIT becomes more broadly production-viable |
-| 3.3.x | 3.4.x | Prism becomes the default parser; further stdlib-to-bundled-gem migrations |
-| 3.4.x | 4.0.x | **Major.** No 3.5-3.9 exists -- 3.4 goes straight to 4.0. `ostruct` leaves the default gems (boot-blocker under Bundler if a dependency needs it -- Rails/zeitwerk does); more stdlib-to-bundled-gem migrations |
+| 2.6.x | 2.7.x | Warnings for most of what 3.0 removes, including keyword-argument separation; taint methods stop doing anything; deprecation warnings on by default in 2.7.0/2.7.1, off from 2.7.2 |
+| 2.7.x | 3.0.x | Keyword arguments separated from positional hashes; `Proc.new`/`proc` without a block raise; `URI.escape` removed; open-uri stops redefining `Kernel#open`; `webrick` removed; `rexml`/`rss` become bundled gems; `$SAFE` becomes a plain global |
+| 3.0.x | 3.1.x | Psych 4 (`YAML.load` is `safe_load`); `net-smtp`/`net-imap`/`net-pop`/`net-ftp`/`matrix`/`prime`/`debug` become bundled gems |
+| 3.1.x | 3.2.x | `File.exists?`, `Dir.exists?`, `Kernel#=~`, taint methods, `Fixnum`/`Bignum`, `Random::DEFAULT` removed; `Struct` takes keywords without `keyword_init`; `Data.define` added |
+| 3.2.x | 3.3.x | `lambda` without a literal block raises; `NoMethodError` message format changes; `racc` becomes a bundled gem; warnings for 3.4's bundled gems and for `it` |
+| 3.3.x | 3.4.x | Prism becomes the default parser; 12 default gems become bundled (`csv`, `base64`, `bigdecimal`, ...); error message quotes and `Hash#inspect` change; `it` added |
+| 3.4.x | 4.0.x | **Major.** No 3.5-3.9 exists. `ostruct`, `logger`, `benchmark`, `pstore` and six more become bundled gems; `cgi` leaves the default gems; `Kernel#open` with `|` no longer spawns |
 
 This table is for rough hop-distance planning only. Always check the specific version's own release notes and `NEWS.md` for the authoritative removal list before relying on anything here — Ruby's release notes are the ground truth, this table is a map, not the territory.
 

@@ -45,9 +45,9 @@ end
 
 Real-world impact: this shows up inside gems, not just app code — see `references/known-gotchas-reference.md`'s `aws-sdk` v2 entry. The gem's own `required_ruby_version` won't flag it; only a boot smoke test will.
 
-## `$SAFE` and Related Taint/Trust APIs Removed
+## `$SAFE` Becomes a Normal Global; Taint Methods Only Warn
 
-`$SAFE`, `Object#taint`, `Object#trust`, and related methods are removed. Rare in modern app code, more common in old gems that predate Ruby's move away from the tainting model.
+`$SAFE` is now a normal global variable with no special behavior: assigning it does nothing and raises nothing. `Object#taint`, `#untaint`, `#trust` and `#untrust` have done nothing since 2.7; 3.0 starts warning about them (under `-W:deprecated`), and 3.2 removes them (see `version-guides/upgrade-3.1-to-3.2.md`).
 
 ## `URI.escape` / `URI.unescape` Removed
 
@@ -62,13 +62,23 @@ URI.escape("some string")
 
 **Fix:** use `URI::RFC2396_Parser` / `ERB::Util.url_encode`, or find a maintained fork of whatever gem calls it — see `references/known-gotchas-reference.md`'s `paperclip` → `kt-paperclip` example. **Detection note:** this specific removal did not consistently emit a `-W:deprecated`-category warning across all 2.7 patches — grep gem source directly (`grep -rn "URI.escape\|URI.unescape"` across `vendor/bundle` or the gem install path) rather than relying solely on the deprecation sweep.
 
-## Bundled Gems Begin Splitting From "Always Loaded"
+## Stdlib Libraries Leave or Become Gems
 
-Ruby starts the multi-release process of moving some stdlib libraries from implicitly-available to "bundled gem, needs an explicit `require`." This accelerates further in 3.1+ — see `references/known-gotchas-reference.md`'s "default/bundled gems" entry for a confirmed real example (`OpenStruct`) and check each Ruby version's own release notes for the current list, since it keeps growing.
+- **Removed from Ruby:** `webrick` and `sdbm` (stdlib), `net-telnet` and `xmlrpc` (bundled gems). Code that requires them needs the gem in the Gemfile. `webrick` is the one apps hit: anything that serves through it (`rails server` without Puma or Thin, `rack` handlers, test helpers) fails with `cannot load such file -- webrick`.
+- **Become bundled gems:** `rexml` and `rss`. Installed with Ruby, but under Bundler they load only if the Gemfile (or a dependency's gemspec) lists them, so add `gem "rexml"` when the app or an old gem requires it.
+- **Promoted to default gems:** many libraries (`English`, `set`, `time`, `open-uri`, `net-http` and others). This changes nothing under Bundler: they still load without a Gemfile entry.
 
-## `Hash#each` Argument Yielding
+## `Hash#each` Always Yields a 2-Element Array
 
-Minor behavior tightening around how `Hash#each` yields entries to a block with a single, non-destructured parameter. Rare in practice, but worth a quick grep if the app does unusual `Hash#each { |x| ... }` patterns (single param, not `|k, v|`) combined with array-like access on `x`.
+`Hash#each` now consistently yields one `[key, value]` array. A block with `|k, v|` still destructures it, but a lambda with two required parameters no longer does: `hash.each(&->(k, v) { })` raises `ArgumentError: wrong number of arguments (given 1, expected 2)`. Grep for `each(&` and `each_pair(&` passing a lambda or a `method(...)` object.
+
+## `open-uri` No Longer Redefines `Kernel#open`
+
+Requiring `open-uri` used to make `open("https://...")` fetch the URL. From 3.0 it does not: `Kernel#open` treats the string as a file path and raises `Errno::ENOENT (No such file or directory @ rb_sysopen - https://...)`. Ruby 2.7 warned (`calling URI.open via Kernel#open is deprecated`). Use `URI.parse(url).open`; see `references/known-gotchas-reference.md` for why that form, not `URI.open(string)`.
+
+## `lambda` Without a Literal Block Warns
+
+`lambda(&some_proc)` returns the proc unchanged (not a lambda) and warns under `-W:deprecated` from 3.0. It raises `ArgumentError` from 3.3.
 
 ## Pattern Matching Stabilizes
 

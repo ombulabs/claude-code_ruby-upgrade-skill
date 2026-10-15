@@ -1,6 +1,25 @@
 # Ruby 3.1 → 3.2
 
-**Difficulty:** Easy-Medium. Mostly additive (new features), with a continuing trickle of stdlib-to-bundled-gem migrations rather than hard removals.
+**Difficulty:** Medium. Methods and constants deprecated since 2.7 and 3.0 are removed, and the breakage is mostly inside old gems.
+
+## Deprecated Methods and Constants Removed
+
+Everything 3.0 and 3.1 warned about is gone, and each one raises on the first call:
+
+| Removed | Raises | Use instead |
+|---|---|---|
+| `File.exists?`, `Dir.exists?` | `NoMethodError` | `File.exist?`, `Dir.exist?` |
+| `Kernel#=~` (on objects that are not `String`/`Regexp`) | `NoMethodError` | a nil check, or the specific type's `=~` |
+| `taint`, `untaint`, `tainted?`, `trust`, `untrust`, `untrusted?` | `NoMethodError` | delete the call (they have done nothing since 2.7) |
+| `Fixnum`, `Bignum` | `NameError` | `Integer` |
+| `Random::DEFAULT` | `NameError` | `Random` (its class methods) |
+| `Struct::Group`, `Struct::Passwd` | `NameError` | `Etc::Group`, `Etc::Passwd` |
+
+These are the common boot breakers of this hop, mostly inside old gems: `File.exists?` and `Fixnum` are common in gems that have gone years without a release. Grep the bundle, not only the app: `grep -rnE "File\.exists\?|Dir\.exists\?|\bFixnum\b|\bBignum\b|\.taint\b|\.untaint\b" app lib config $(bundle show --paths)`.
+
+## `Struct` Accepts Keyword Arguments Without `keyword_init`
+
+`Point.new(x: 1, y: 2)` now fills the members instead of passing one hash to the first member. Call sites that 3.1 warned about change meaning silently.
 
 ## `Data.define` Added (Additive, No Migration Required)
 
@@ -11,24 +30,12 @@ Point = Data.define(:x, :y)
 p = Point.new(x: 1, y: 2)
 ```
 
-## Further Stdlib-to-Bundled-Gem Migrations
+## No Libraries Change Gem Status
 
-Same ongoing process as 3.0→3.1 — check the specific patch's release notes for what moved this time. Same fix pattern: explicit `require` (and Gemfile entry if used directly rather than transitively).
-
-## `WeakMap` / `WeakRef` Behavior Refinements
-
-Minor internal changes to weak-reference handling. Extremely unlikely to affect typical application code; relevant mainly to gems implementing their own caching layers with weak references.
-
-## Hash-Literal Shorthand (`{x:, y:}`) Introduced Later in the 3.2 Series
-
-Ruby 3.1 already introduced this shorthand for hash literals and method calls (`{x:}` as shorthand for `{x: x}`); 3.2 doesn't change it further, but it's worth knowing it's available and stable by this point if the codebase hasn't adopted it yet.
-
-## Improved Error Messages (`did_you_mean` Enhancements)
-
-`NoMethodError`/`NameError` messages get more detailed "did you mean?" suggestions. Purely cosmetic — no code changes needed, but can change error message *text* in a way that breaks tests asserting on exact error message strings (rare, but check if any exist: `grep -rn "assert.*message.*==" test/ spec/` for exact-match assertions on error text).
+3.2 moves no default gem to the bundled gems; the next batch is 3.3 (`racc`) and 3.4.
 
 ## What to Check Before Bumping
 
-1. Run the deprecation sweep — this hop's warning volume is typically small.
-2. Check for exact-string assertions on error messages in the test suite, if `did_you_mean` message changes are a concern.
-3. Boot smoke test coverage matters more than a code grep here — this hop's real risk on a typical app is gem-level compatibility (native extension rebuilds, C-extension gems needing a release that supports 3.2's ABI) rather than app-code breakage.
+1. Run the deprecation sweep on 3.1: every removal above warned there under `-W:deprecated`.
+2. Grep the app and the bundle for the removed methods and constants (command above); an old gem calling `File.exists?` fails at boot.
+3. Boot smoke test coverage matters here: gems with native extensions need a release built for 3.2.

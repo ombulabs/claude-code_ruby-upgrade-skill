@@ -6,12 +6,20 @@
 
 `ostruct` (OpenStruct) stops being a *default* gem in Ruby 4.0 and becomes a *bundled* gem. The practical consequence under Bundler: `require "ostruct"` is no longer implicitly satisfied — the gem must be in the Gemfile or the require fails.
 
-The trap is *who* requires it. It's frequently not your own code — it's a dependency, and in a Rails app it's **Rails' own boot path**: `zeitwerk` requires `ostruct`, so the app fails to **boot** on 4.0, not at some obscure app call site you might have refactored away.
+The trap is *who* requires it. It's frequently not your own code but a dependency, so the app fails to **boot** on 4.0, not at some obscure app call site you might have refactored away.
 
-- **Detection:** the Step 2 deprecation sweep run on 3.4 catches it ahead of time as `ostruct ... will no longer be part of the default gems starting from Ruby 4.0.0`, emitted from inside zeitwerk. This is exactly why the sweep runs on the *current* minor — the removal is announced a version early.
+- **Detection:** the Workflow 02 deprecation sweep run on 3.4 catches it ahead of time as `ostruct ... will no longer be part of the default gems starting from Ruby 4.0.0`. In a Rails app the warning's location is often zeitwerk's `kernel.rb`: zeitwerk wraps `Kernel#require`, so it appears in every require's stack, but it does not use `ostruct` itself. Find the real requirer with `grep -rln "require ['\"]ostruct" $(bundle show --paths)`.
 - **Fix:** add `gem "ostruct"` to the Gemfile. It's harmless on 3.4 and required on 4.0, so add it unconditionally (no `NextRails.next?` branch). See `references/known-gotchas-reference.md`, "Default/bundled gems that stop being implicitly available" — the general rule is: when the consumer of a now-bundled gem is a *gem* (not your code), the fix is a Gemfile entry, not an app-level `require`.
 
-Other stdlib libraries may make the same move in 4.0 — check the specific release notes; `ostruct` is the one confirmed here, not necessarily the only one for every app.
+The full list of default gems that become bundled in 4.0: `ostruct`, `pstore`, `benchmark`, `logger`, `rdoc`, `win32ole`, `irb`, `reline`, `readline`, `fiddle`. Ruby 3.4 warns about each of them (except the `readline` wrapper). Add each one the 3.4 sweep names, even when the app never requires it: the requirer is usually a gem.
+
+## Other Removals
+
+- **`cgi`** leaves the default gems; only `cgi/escape` remains (`CGI.escape`, `CGI.escapeHTML` and their unescape pairs). `require "cgi"` still succeeds but loads only those, so `CGI::Cookie`, `CGI::Util` and the rest raise `NameError`; add the `cgi` gem if the app or a gem uses them.
+- **`SortedSet`** is gone with `Set` moving into core: add the `sorted_set` gem.
+- **`Kernel#open` and `IO` methods with a leading `|`** no longer start a process; use `IO.popen`.
+- **`Net::HTTP`** no longer sets `Content-Type: application/x-www-form-urlencoded` on requests with a body when none was given.
+- **`Process::Status#&` and `#>>`** are removed.
 
 ## Bundler That Ships With 4.0
 
@@ -19,8 +27,8 @@ Ruby 4.0 ships a Bundler in the 4.0.x line as its default. If your lock had a *h
 
 ## What to Check Before Bumping
 
-1. Run the deprecation sweep on 3.4 — the `ostruct` warning (and any sibling default-gem removals) shows up here.
-2. Add `gem "ostruct"` (and any other flagged now-bundled gems) to the Gemfile before the boot smoke test, or boot will fail.
+1. Run the deprecation sweep on 3.4: the warnings for the nine warned gems above show up here.
+2. Add every flagged gem (`ostruct`, `logger`, `benchmark`, ...) to the Gemfile before the boot smoke test, or boot will fail.
 3. Boot smoke test is non-negotiable for a major bump — a green *unit* suite won't prove the app boots if a framework `require` breaks. Boot both the current and next boots if dual-booting.
 4. Re-check `BUNDLED WITH` direction after relocking (above).
 5. Confirm your analyzers know the new target — a `TargetRubyVersion 4.0` unknown-version abort is possible on older RuboCop/standard/RBS tooling (see `references/known-gotchas-reference.md`). A sufficiently recent analyzer handles it fine; an old one aborts.
