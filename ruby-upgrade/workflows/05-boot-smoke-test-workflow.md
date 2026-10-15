@@ -1,10 +1,21 @@
-# Boot Smoke Test Workflow
+# Workflow 05: Boot Smoke Test
 
-**Purpose:** Catch gem-internal Ruby-version incompatibilities that a resolver-level check (`bundle install`, `bundle lock`) cannot see — a gem calling a removed API or using syntax the target Ruby no longer supports, despite an honest-looking `required_ruby_version`.
+**Purpose:** Catch gem-internal Ruby-version incompatibilities that a resolver-level check (`bundle install`, `bundle lock`) cannot see: a gem calling a removed API or using syntax the target Ruby no longer supports, despite an honest-looking `required_ruby_version`.
 
-**When to use:** Step 5 of the Ruby upgrade workflow, immediately after bumping the Gemfile's `ruby` directive and re-locking (Step 4).
+**When to use:** Immediately after Workflow 04's relock.
 
----
+## Inputs
+
+- A `Gemfile.lock` that resolves on the target Ruby (Workflow 04)
+
+## Outputs
+
+- Boot command and result
+- Fix list: gem, old and new version, what broke
+
+## Gates (must be true before the next workflow that runs)
+
+- The app boots on the target Ruby through its real entrypoint.
 
 ## Why a Resolver Check Isn't Enough
 
@@ -45,7 +56,7 @@ Once the boot smoke test passes, run the full test suite (same command as `workf
 ## Output Format
 
 ```
-Boot smoke test (Step 5):
+Boot smoke test (Workflow 05):
 
   - Command: bundle exec rails runner "puts RUBY_VERSION"
   - Result: PASS (after N fix-and-retry cycles) / FAIL

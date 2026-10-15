@@ -12,7 +12,7 @@ Real issues hit during actual Ruby upgrades, not generic advice. Add to this lis
 
 **Fix:** `aws-sdk` v2 is effectively dead for Ruby 3.0+; there is no patch-level fix. Move to the modern per-service SDK (`aws-sdk-s3`, `aws-sdk-sqs`, etc. — same `Aws::` namespace, actively maintained). If a library in your stack (e.g. an attachment gem) already documents `aws-sdk-s3` as its expected storage backend, this is usually a pure Gemfile swap with zero application code changes.
 
-**How to catch this before it bites in production:** the boot smoke test (`rails runner "puts RUBY_VERSION"` under the target Ruby, or the equivalent boot command for a non-Rails app) — see `SKILL.md` Step 5. Static analysis and `bundle install` cannot see this class of bug.
+**How to catch this before it bites in production:** the boot smoke test (`rails runner "puts RUBY_VERSION"` under the target Ruby, or the equivalent boot command for a non-Rails app) — see Workflow 05 (`workflows/05-boot-smoke-test-workflow.md`). Static analysis and `bundle install` cannot see this class of bug.
 
 ## `URI.escape` / `URI.unescape` (removed in Ruby 3.0)
 
@@ -80,7 +80,7 @@ Ruby has been steadily moving stdlib libraries from "always loaded" to "bundled 
 **Fix:** add the explicit `require` for whatever stdlib class your code uses directly, rather than relying on some other gem to have required it first. Cheap, safe regardless of Ruby version, and exactly the kind of thing that should be true regardless of whether this specific instance was actually caused by the Ruby bump or a coincident gem bump.
 
 **Confirmed real example — `ostruct` at Ruby 4.0 (a live upgrade, 3.4.9 → 4.0.4):** `ostruct` *leaves the default gems* in Ruby 4.0 (becomes a bundled gem). Under Bundler that means `require "ostruct"` is no longer satisfied unless the gem is in the Gemfile — and it's not app code that requires it here, it's **Rails' own boot path** (`zeitwerk` requires `ostruct`), so the app fails to *boot* on 4.0, not just at some app call site. Two things worth noting about how it was caught and fixed:
-- **The pre-bump sweep on 3.4.9 caught it** as a warning (`ostruct ... will no longer be part of the default gems starting from Ruby 4.0.0`), emitted from inside zeitwerk. This is the payoff of Step 2's sweep running on the *current* minor: the removal is announced one minor ahead.
+- **The pre-bump sweep on 3.4.9 caught it** as a warning (`ostruct ... will no longer be part of the default gems starting from Ruby 4.0.0`), emitted from inside zeitwerk. This is the payoff of Workflow 02's sweep running on the *current* minor: the removal is announced one minor ahead.
 - **Fix is `gem "ostruct"` in the Gemfile** (not an app-code `require`), because the consumer is a dependency, not your own code. Harmless on the current Ruby, required on the target — so add it unconditionally, no `NextRails.next?` needed. This generalizes: when the thing that needs the now-bundled gem is a *gem* (especially a framework), the fix is a Gemfile entry, not a `require` in your app.
 
 ## A pinned linter/analyzer rejects the *new* Ruby as an unknown target (RuboCop)

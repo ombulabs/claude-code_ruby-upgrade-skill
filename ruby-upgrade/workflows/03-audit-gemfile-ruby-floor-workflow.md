@@ -1,15 +1,26 @@
-# Gemfile Ruby-Floor Audit Workflow
+# Workflow 03: Audit Gemfile Ruby Floor
 
-**Purpose:** Find every gem in the Gemfile that will block or silently misbehave on the target Ruby, before spending time on the bump itself.
+**Purpose:** Find every gem that will block or silently misbehave on the target Ruby, before spending time on the bump itself.
 
-**When to use:** Step 3 of the Ruby upgrade workflow, after the deprecation sweep (Step 2) is clean.
+**When to use:** After Workflow 02's sweep is clean.
 
----
+## Inputs
+
+- `Gemfile`, `Gemfile.lock`
+- The target Ruby version
+
+## Outputs
+
+- Blocker list: gem, current version, required Ruby, resolution (bump / fork / replace / drop)
+
+## Gates (must be true before the next workflow that runs)
+
+- Every gem known to block the target Ruby has a planned resolution.
 
 ## Two Distinct Failure Modes
 
 1. **Declared floor exceeds the target.** Cheap to check, and Bundler enforces it automatically at `bundle lock` time — you'll find out the moment you bump the Gemfile's `ruby` directive.
-2. **Declared floor is honest, but the gem's actual code isn't.** It calls a Ruby API that was removed, or uses syntax only valid on a newer Ruby than it claims. Static checks and `bundle install` both say "compatible"; only running the code proves otherwise. This is what `boot-smoke-test-workflow.md` (Step 5) exists to catch — this workflow's job is to catch what it *can* see cheaply and to flag known-risky gems for extra attention at the boot smoke test.
+2. **Declared floor is honest, but the gem's actual code isn't.** It calls a Ruby API that was removed, or uses syntax only valid on a newer Ruby than it claims. Static checks and `bundle install` both say "compatible"; only running the code proves otherwise. This is what Workflow 05 (`workflows/05-boot-smoke-test-workflow.md`) exists to catch — this workflow's job is to catch what it *can* see cheaply and to flag known-risky gems for extra attention at the boot smoke test.
 3. **The gem installs and runs fine, but refuses to *analyze* against the new Ruby.** Linters/analyzers (RuboCop and its plugins, `standard`, RBS/`steep` tooling) key off an internal Ruby-version table; a version released before your target Ruby existed rejects it as unknown (`RuboCop found unknown Ruby version: 3.4`) and aborts. Neither `bundle install`, the boot smoke test, nor the test suite catches this — only a CI **lint** step does, so it's a common "everything green locally, CI lint red" surprise. Fix: bump the analyzer(s) in the same hop (see `references/known-gotchas-reference.md`, "A pinned linter/analyzer rejects the new Ruby").
 
 ---
@@ -23,7 +34,7 @@ bundle exec gem list --local | awk '{print $1}' | while read -r gem_name; do
 done
 ```
 
-In practice, the fastest real signal is just bumping the Gemfile's `ruby` directive and running `bundle lock` (Step 4 of `SKILL.md`) — if any gem's `required_ruby_version` conflicts, Bundler's resolver error names the exact gem and constraint. Running this check *before* the bump is only useful when you want a report ahead of actually attempting the change; otherwise, Step 4's `bundle lock` output is the audit.
+In practice, the fastest real signal is just bumping the Gemfile's `ruby` directive and running `bundle lock` (Workflow 04) — if any gem's `required_ruby_version` conflicts, Bundler's resolver error names the exact gem and constraint. Running this check *before* the bump is only useful when you want a report ahead of actually attempting the change; otherwise, Workflow 04's `bundle lock` output is the audit.
 
 ## Step 2: Check `references/known-gotchas-reference.md` for Known-Risky Gems
 
@@ -35,7 +46,7 @@ Dev/test-only gems (spring, certain linters, certain debugging gems) sometimes h
 
 ## Step 4: Read Each Blocking Gem's CHANGELOG
 
-When `bundle lock` (Step 4 of `SKILL.md`) reports a conflict, it names the gem and the required version bump directly. For each:
+When `bundle lock` (Workflow 04) reports a conflict, it names the gem and the required version bump directly. For each:
 
 1. Check if a newer release fixes the Ruby-floor issue — bump it.
 2. If no fix exists, check for a maintained fork.

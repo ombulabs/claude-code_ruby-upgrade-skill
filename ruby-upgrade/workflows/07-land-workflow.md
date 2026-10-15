@@ -1,10 +1,22 @@
-# Landing Workflow
+# Workflow 07: Land
 
-**Purpose:** Make sure every place the Ruby version is pinned actually agrees, and verify in a deploy-shaped environment before calling the hop done.
+**Purpose:** Make sure every place the Ruby version is pinned agrees, and verify in a deploy-shaped environment before calling the hop done.
 
-**When to use:** Step 7 of the Ruby upgrade workflow, after Step 6's fix/test loop is green.
+**When to use:** After Workflow 06's suite meets the baseline.
 
----
+## Inputs
+
+- The verified target version
+- Workflow 06's suite result
+
+## Outputs
+
+- Landing checklist
+- The hop's commit or PR
+
+## Gates (must be true before the next workflow that runs)
+
+- Every pin names the same version, and the suite meets the baseline in the deploy-shaped environment.
 
 ## Step 1: List Every Place the Version Is Pinned
 
@@ -38,7 +50,7 @@ Two pins usually *can't* be collapsed and must still be bumped by hand: `.tool-v
 
 ## Step 3: Verify in a Deploy-Shaped Environment
 
-Local verification (Steps 1-6) is necessary but not sufficient — it doesn't catch environment differences (OS package versions, locale settings, resource limits) that only show up in Docker or CI. Run the full test suite one more time in whichever of these the app actually deploys through:
+Local verification (Workflows 01 to 06) is necessary but not sufficient — it doesn't catch environment differences (OS package versions, locale settings, resource limits) that only show up in Docker or CI. Run the full test suite one more time in whichever of these the app actually deploys through:
 
 ```bash
 docker compose run --rm web bundle exec rspec
@@ -47,7 +59,7 @@ docker compose run --rm web bundle exec rspec
 
 ## Step 4: Commit and Open the PR
 
-Bundle the version-pin changes together with whatever Step 2/6 fixes were needed to reach a green suite — this is one logical change (the version hop), not several unrelated ones, even though it may touch several files.
+Bundle the version-pin changes together with whatever Workflow 02 and 06 fixes were needed to reach a green suite — this is one logical change (the version hop), not several unrelated ones, even though it may touch several files.
 
 Expect the relocked `Gemfile.lock` (and any `Gemfile.next.lock`) to also show a `BUNDLED WITH` change — relocking on the target Ruby uses the bundler that Ruby ships, so the recorded bundler version moves on its own. That's a legitimate part of this diff, not scope creep. Confirm `PLATFORMS` still reads `ruby` only if you locked on a non-Linux host (see `references/known-gotchas-reference.md` on platform pollution).
 
@@ -57,14 +69,14 @@ That incidental `BUNDLED WITH` bump is *not* the same as deliberately jumping Bu
 
 ## Step 5: Note What's Next
 
-If a future dependency bump (a Rails hop, another framework upgrade) will need a higher Ruby floor than the one just landed, note it now rather than rediscovering the floor mismatch mid-upgrade of that dependency later. This hop itself is done at this point — the next Ruby hop only starts when it's actually scheduled, back at `SKILL.md` Step 0.
+If a future dependency bump (a Rails hop, another framework upgrade) will need a higher Ruby floor than the one just landed, note it now rather than rediscovering the floor mismatch mid-upgrade of that dependency later. This hop itself is done at this point — the next Ruby hop only starts when it's actually scheduled, back at Workflow 00.
 
 ---
 
 ## Output Format
 
 ```
-Landing checklist (Step 7):
+Landing checklist (Workflow 07):
 
   - .ruby-version: PASS (3.2.11)
   - Gemfile ruby directive: PASS (3.2.11)

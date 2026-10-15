@@ -1,10 +1,21 @@
-# Deprecation Warning Sweep Workflow
+# Workflow 02: Resolve Deprecation Warnings
 
 **Purpose:** Surface everything the *current* Ruby already warns about regarding the *next* minor's removals, and fix the app-code half of it, before touching the Gemfile's `ruby` directive.
 
-**When to use:** Step 2 of the Ruby upgrade workflow, after the test suite is confirmed green (Step 1) and the app is on the latest patch of its current minor (Step 0).
+**When to use:** After Workflow 01's baseline, on the latest patch of the current minor (Workflow 00).
 
----
+## Inputs
+
+- Workflow 01's test command and baseline
+
+## Outputs
+
+- Deduplicated warning list, triaged into app code, gem code and tooling
+- Sweep result for the upgrade report
+
+## Gates (must be true before the next workflow that runs)
+
+- Every app-code warning from the sweep is fixed, and the suite still meets the baseline.
 
 ## Step 1: Check for Silenced Warnings
 
@@ -45,7 +56,6 @@ Use the output format in `references/deprecation-warnings-reference.md` — this
 
 ---
 
-## Stop Conditions
+## A clean sweep is a result
 
-- Do not proceed to Step 3 (Gemfile audit) of `SKILL.md` until every app-code warning from this sweep is fixed.
-- A completely clean sweep is a real, reportable result — say so explicitly rather than treating "nothing to fix" as "nothing was checked."
+A completely clean sweep is a real, reportable result — say so explicitly rather than treating "nothing to fix" as "nothing was checked."

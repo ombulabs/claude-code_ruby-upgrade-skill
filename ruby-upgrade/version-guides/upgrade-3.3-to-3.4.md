@@ -9,7 +9,7 @@ Ruby's default parser switches from the legacy `parse.y`-generated parser to Pri
 1. **Gems or internal tools that introspect Ruby source directly** (via `Ripper`, `RubyVM::AbstractSyntaxTree`, or similar) may see different AST shapes under Prism than they did under the legacy parser. Check any such gem's changelog for explicit Prism-compatibility notes.
 2. **Extremely obscure syntax edge cases** that the legacy parser accepted somewhat by accident (undocumented, ambiguous-but-tolerated constructs) may now raise a `SyntaxError` under Prism's stricter parsing. Rare in well-formed application code; more likely in old metaprogramming-heavy gems.
 
-**How to check:** the boot smoke test (Step 5) and a full test-suite run are the practical way to catch this — there is no useful static grep for "syntax the old parser tolerated that the new one won't," since by definition it's whatever the old parser happened to accept.
+**How to check:** the boot smoke test (Workflow 05) and a full test-suite run are the practical way to catch this — there is no useful static grep for "syntax the old parser tolerated that the new one won't," since by definition it's whatever the old parser happened to accept.
 
 ## Continuing Stdlib-to-Bundled-Gem Migrations
 

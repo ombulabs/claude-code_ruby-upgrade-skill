@@ -1,10 +1,10 @@
-# No-Test-Suite Smoke Workflow
+# No-Test-Suite Smoke Reference
 
 **Purpose:** Provide a concrete baseline check when an app has no RSpec or Minitest suite with actual test files.
 
-**When to use:** Step 1 of the Ruby upgrade workflow, only after `workflows/01-run-test-suite-workflow.md` finds no runnable suite.
+**When to use:** From Workflow 01, only after `workflows/01-run-test-suite-workflow.md` finds no runnable suite.
 
-This workflow is not a replacement for adding tests. It is a minimum load-and-boot baseline so the upgrade report can say exactly what was checked before proceeding, and so upgrade risk can be reported honestly as "partial confidence" rather than implying full test coverage exists.
+This fallback is not a replacement for adding tests. It is a minimum load-and-boot baseline so the upgrade report can say exactly what was checked before proceeding, and so upgrade risk can be reported honestly as "partial confidence" rather than implying full test coverage exists.
 
 ---
 

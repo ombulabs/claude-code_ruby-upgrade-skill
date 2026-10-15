@@ -26,4 +26,4 @@ The bundled regex engine updates, which can very rarely change edge-case matchin
 
 1. Run the deprecation sweep — smaller volume than 2.7→3.0, but still worth doing every hop, not just the big ones.
 2. Grep for direct `require "net/smtp"`-style usage (or the equivalent for other moved libraries) that may have been relying on implicit availability.
-3. This is generally a low-drama hop; most of the real risk on a typical Rails app comes from *gem* compatibility with 3.1 rather than app code itself — lean on the boot smoke test (Step 5) more than an exhaustive code grep here.
+3. This is generally a low-drama hop; most of the real risk on a typical Rails app comes from *gem* compatibility with 3.1 rather than app code itself — lean on the boot smoke test (Workflow 05) more than an exhaustive code grep here.

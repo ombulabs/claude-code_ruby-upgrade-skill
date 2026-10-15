@@ -103,7 +103,7 @@ Later hops (3.0→3.1, 3.1→3.2, etc.) have their own, smaller deprecation surf
 ## Output Format for the Upgrade Report
 
 ```
-Ruby deprecation sweep (Step 2):
+Ruby deprecation sweep (Workflow 02):
 
   - Triggered: RUBYOPT="-W:deprecated" bundle exec rspec
   - Result: N unique warnings (M app-code, K gem-code)
