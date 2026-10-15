@@ -22,7 +22,7 @@ Clean — zero warnings. This is real signal (the app's own code doesn't call an
 
 Two blockers found via `bundle lock` dry-run:
 
-1. `gem "aws-sdk", "~> 2.3.0"` — no declared floor conflict, but flagged from `references/known-gotchas.md` as a known undeclared-floor risk (`Proc.new`, removed in 3.0). Planned swap to `aws-sdk-s3` ahead of the bump rather than waiting to discover it at the boot smoke test.
+1. `gem "aws-sdk", "~> 2.3.0"` — no declared floor conflict, but flagged from `references/known-gotchas-reference.md` as a known undeclared-floor risk (`Proc.new`, removed in 3.0). Planned swap to `aws-sdk-s3` ahead of the bump rather than waiting to discover it at the boot smoke test.
 2. `gem "paperclip", "~> 5.0"` — same known-gotchas flag (`URI.escape`, removed in 3.0). Planned swap to `kt-paperclip`.
 
 Both swaps applied before Step 4's version bump, verified with the existing test suite still on Ruby 2.7 first (isolating the gem-swap risk from the version-bump risk).
@@ -48,7 +48,7 @@ bundle exec rails runner "puts RUBY_VERSION"
 
 First failure: `ArgumentError` from `aws-sdk-core` — wait, already swapped in Step 3. Re-checked: an unrelated require path in a different gem still pulled in the old `aws-sdk` transitively via a stale `Gemfile.lock` entry. Re-ran `bundle lock` to fully drop it, retried — clean on `aws-sdk`.
 
-Second failure: `Spring.dangerously_allow_disabling_reloading` needed in `config/spring.rb` (the `known-gotchas.md` spring entry) — the app's test environment runs with reloading disabled, and spring 4.x now hard-requires acknowledging that. Added the config, retried — boot smoke test passes.
+Second failure: `Spring.dangerously_allow_disabling_reloading` needed in `config/spring.rb` (the `references/known-gotchas-reference.md` spring entry) — the app's test environment runs with reloading disabled, and spring 4.x now hard-requires acknowledging that. Added the config, retried — boot smoke test passes.
 
 This two-step sequence is the compound-failure pattern multi-hop upgrades produce even in a small app: fixing the first visible error revealed a second, unrelated one hiding behind it.
 
@@ -63,6 +63,6 @@ bundle exec rspec
 
 `.ruby-version`, Gemfile, Dockerfile base image, and CI config all updated to `3.2.11`. Dockerfile base image check revealed the underlying OS also moved (`ruby:2.7.2`'s Debian 10 "buster", EOL → `ruby:3.2.11`'s Debian 13 "trixie") — this removed the need for several OS-version-specific Dockerfile workarounds (an EOL-apt-repo patch, a manual Node.js tarball install, `force_ruby_platform`) that had been carried for the old base. Verified via a full Docker Compose run and a real GitHub Actions CI run, not just locally.
 
-## Retrospective Note for `known-gotchas.md`
+## Retrospective Note for `references/known-gotchas-reference.md`
 
-This exercise is itself the source of several of `known-gotchas.md`'s current entries (`aws-sdk` v2, `paperclip`, spring, the Docker base image move, `bundle lock` platform pollution, and `OpenStruct` losing implicit availability) — a multi-hop jump surfaced all of them in one project instead of spreading them across three separate hops' worth of history, which is exactly the compound-risk trade-off this exception accepts.
+This exercise is itself the source of several of `references/known-gotchas-reference.md`'s current entries (`aws-sdk` v2, `paperclip`, spring, the Docker base image move, `bundle lock` platform pollution, and `OpenStruct` losing implicit availability) — a multi-hop jump surfaced all of them in one project instead of spreading them across three separate hops' worth of history, which is exactly the compound-risk trade-off this exception accepts.

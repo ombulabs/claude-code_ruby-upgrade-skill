@@ -89,18 +89,18 @@ This table is for rough hop-distance planning only. Always check the specific ve
 - `version-guides/upgrade-3.4-to-4.0.md`
 
 ### Workflow Guides (load when executing each step)
-- `workflows/test-suite-verification-workflow.md` — **MANDATORY FIRST STEP**
-- `workflows/no-test-suite-smoke-workflow.md` — fallback when no runnable test suite exists
-- `workflows/deprecation-warning-sweep-workflow.md` — Step 2
-- `workflows/gemfile-ruby-floor-audit-workflow.md` — Step 3
-- `workflows/boot-smoke-test-workflow.md` — Step 5
-- `workflows/landing-workflow.md` — Step 7
+- `workflows/01-run-test-suite-workflow.md` — **MANDATORY FIRST STEP**
+- `references/no-test-suite-smoke-reference.md` — fallback when no runnable test suite exists
+- `workflows/02-resolve-deprecation-warnings-workflow.md` — Step 2
+- `workflows/03-audit-gemfile-ruby-floor-workflow.md` — Step 3
+- `workflows/05-boot-smoke-test-workflow.md` — Step 5
+- `workflows/07-land-workflow.md` — Step 7
 
 ### Reference Materials
-- `references/ruby-patch-versions.md` — latest patch per minor, and how to check
-- `references/deprecation-warnings.md` — how to turn on and read Ruby's own deprecation warnings
-- `references/known-gotchas.md` — real, verified issues found upgrading Ruby in production apps
-- `references/multi-hop-strategy.md` — planning a multi-hop Ruby upgrade
+- `references/ruby-patch-versions-reference.md` — latest patch per minor, and how to check
+- `references/deprecation-warnings-reference.md` — how to turn on and read Ruby's own deprecation warnings
+- `references/known-gotchas-reference.md` — real, verified issues found upgrading Ruby in production apps
+- `references/multi-hop-strategy-reference.md` — planning a multi-hop Ruby upgrade
 
 ### Report Templates
 - `templates/upgrade-report-template.md`
@@ -117,7 +117,7 @@ This table is for rough hop-distance planning only. Always check the specific ve
 
 ```
 1. Read .ruby-version / the Gemfile's `ruby "X.Y.Z"` line for the current version
-2. Read: references/ruby-patch-versions.md for how to find the latest patch of that minor
+2. Read: references/ruby-patch-versions-reference.md for how to find the latest patch of that minor
 3. If current version < latest patch:
    - INFORM the user: "Your app is on Ruby X.Y.Z but the latest patch is X.Y.W"
    - Guide through the patch bump (.ruby-version, Gemfile, Dockerfile base image if any)
@@ -133,12 +133,12 @@ See "Why Latest Patch, Specifically" above for the reasoning — it is not the s
 ### Step 1: Run Test Suite (MANDATORY FIRST STEP)
 
 ```
-1. Read: workflows/test-suite-verification-workflow.md
+1. Read: workflows/01-run-test-suite-workflow.md
 2. Detect test framework (RSpec, Minitest, or both)
 3. Run the test suite
 4. Capture results: total tests, passing, failing, pending
 5. If no runnable test suite exists:
-   - Read: workflows/no-test-suite-smoke-workflow.md
+   - Read: references/no-test-suite-smoke-reference.md
    - Run the safe, read-only smoke baseline: syntax/load check, boot, any build step
    - Record baseline confidence as partial
    - Continue only if the smoke baseline passes and the user accepts the risk
@@ -150,8 +150,8 @@ See "Why Latest Patch, Specifically" above for the reasoning — it is not the s
 ### Step 2: Surface Deprecation Warnings on the CURRENT Ruby (MANDATORY)
 
 ```
-1. Read: workflows/deprecation-warning-sweep-workflow.md
-2. Read: references/deprecation-warnings.md
+1. Read: workflows/02-resolve-deprecation-warnings-workflow.md
+2. Read: references/deprecation-warnings-reference.md
 3. Run the test suite with RUBYOPT="-W:deprecated" (and -W:experimental where relevant)
 4. Dedupe and triage every warning: app code (fix now) vs. gem code (check for a newer
    gem release, a maintained fork, or defer to the next hop if it's not yet breaking)
@@ -163,10 +163,10 @@ This is the step most likely to get skipped, because Ruby's own deprecation warn
 ### Step 3: Audit the Gemfile for Ruby-Version Blockers
 
 ```
-1. Read: workflows/gemfile-ruby-floor-audit-workflow.md
+1. Read: workflows/03-audit-gemfile-ruby-floor-workflow.md
 2. Check every gem's declared `required_ruby_version` against the target Ruby
    (cheap, static — bundler enforces this at `bundle lock` time)
-3. Read: references/known-gotchas.md for gems with a *undeclared* floor — code that
+3. Read: references/known-gotchas-reference.md for gems with a *undeclared* floor — code that
    calls a removed API despite an honest-looking `required_ruby_version`
 4. For any blocker, check the gem's CHANGELOG for a release that fixes it, a maintained
    fork, or whether the gem can be dropped/replaced
@@ -189,7 +189,7 @@ If `bundle lock` reports a conflict, it names the blocking gem and its requireme
 ### Step 5: Boot Smoke Test (MANDATORY)
 
 ```
-1. Read: workflows/boot-smoke-test-workflow.md
+1. Read: workflows/05-boot-smoke-test-workflow.md
 2. Run a command that actually loads the app under the target Ruby
    (e.g. `bundle exec rails runner "puts RUBY_VERSION"`, or the app's own boot entrypoint
    for a non-Rails app)
@@ -198,7 +198,7 @@ If `bundle lock` reports a conflict, it names the blocking gem and its requireme
 4. Re-run until it succeeds.
 ```
 
-This is the step that catches gems whose declared Ruby floor was honest on paper but whose code calls something the target Ruby actually removed — see `references/known-gotchas.md` for confirmed real examples. Static analysis and `bundle install` cannot see this class of bug; only running the code does.
+This is the step that catches gems whose declared Ruby floor was honest on paper but whose code calls something the target Ruby actually removed — see `references/known-gotchas-reference.md` for confirmed real examples. Static analysis and `bundle install` cannot see this class of bug; only running the code does.
 
 ### Step 6: Fix Findings, Run Test Suite, Repeat Until Clean
 
@@ -213,7 +213,7 @@ Do not fix deprecation warnings that appear only *now*, as a side effect of the 
 ### Step 7: Land It
 
 ```
-1. Read: workflows/landing-workflow.md
+1. Read: workflows/07-land-workflow.md
 2. Update .ruby-version, Gemfile's `ruby` directive, Dockerfile base image (if any),
    CI's Ruby version config
 3. Run the full suite one more time in the actual deploy-shaped environment

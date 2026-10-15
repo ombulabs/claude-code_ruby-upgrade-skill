@@ -4,7 +4,7 @@ A Rails app on Ruby 3.1.7, needing to move to 3.2 to satisfy a planned Rails 8.0
 
 ## Step 0: Latest Patch Check
 
-`.ruby-version` reads `3.1.4`. Checking `references/ruby-patch-versions.md`'s method, the latest patch of 3.1 is `3.1.7`. The app is behind. Bump `.ruby-version`, the Gemfile's `ruby` directive, and the Dockerfile base image to `3.1.7`, run the test suite, and ship that as its own deploy before starting the minor hop.
+`.ruby-version` reads `3.1.4`. Checking `references/ruby-patch-versions-reference.md`'s method, the latest patch of 3.1 is `3.1.7`. The app is behind. Bump `.ruby-version`, the Gemfile's `ruby` directive, and the Dockerfile base image to `3.1.7`, run the test suite, and ship that as its own deploy before starting the minor hop.
 
 ## Step 1: Test Suite Baseline
 

@@ -22,7 +22,7 @@ connect("example.com", **{ port: 443 })
 connect("example.com", port: 443)
 ```
 
-This is usually the largest single volume of warnings/failures on any codebase that hasn't been swept — see `references/deprecation-warnings.md` for how to surface every call site before bumping.
+This is usually the largest single volume of warnings/failures on any codebase that hasn't been swept — see `references/deprecation-warnings-reference.md` for how to surface every call site before bumping.
 
 ## `Proc.new` With No Block Removed
 
@@ -43,7 +43,7 @@ def make_proc(&block)
 end
 ```
 
-Real-world impact: this shows up inside gems, not just app code — see `references/known-gotchas.md`'s `aws-sdk` v2 entry. The gem's own `required_ruby_version` won't flag it; only a boot smoke test will.
+Real-world impact: this shows up inside gems, not just app code — see `references/known-gotchas-reference.md`'s `aws-sdk` v2 entry. The gem's own `required_ruby_version` won't flag it; only a boot smoke test will.
 
 ## `$SAFE` and Related Taint/Trust APIs Removed
 
@@ -60,11 +60,11 @@ URI.escape("some string")
 # 3.0: NoMethodError
 ```
 
-**Fix:** use `URI::RFC2396_Parser` / `ERB::Util.url_encode`, or find a maintained fork of whatever gem calls it — see `references/known-gotchas.md`'s `paperclip` → `kt-paperclip` example. **Detection note:** this specific removal did not consistently emit a `-W:deprecated`-category warning across all 2.7 patches — grep gem source directly (`grep -rn "URI.escape\|URI.unescape"` across `vendor/bundle` or the gem install path) rather than relying solely on the deprecation sweep.
+**Fix:** use `URI::RFC2396_Parser` / `ERB::Util.url_encode`, or find a maintained fork of whatever gem calls it — see `references/known-gotchas-reference.md`'s `paperclip` → `kt-paperclip` example. **Detection note:** this specific removal did not consistently emit a `-W:deprecated`-category warning across all 2.7 patches — grep gem source directly (`grep -rn "URI.escape\|URI.unescape"` across `vendor/bundle` or the gem install path) rather than relying solely on the deprecation sweep.
 
 ## Bundled Gems Begin Splitting From "Always Loaded"
 
-Ruby starts the multi-release process of moving some stdlib libraries from implicitly-available to "bundled gem, needs an explicit `require`." This accelerates further in 3.1+ — see `references/known-gotchas.md`'s "default/bundled gems" entry for a confirmed real example (`OpenStruct`) and check each Ruby version's own release notes for the current list, since it keeps growing.
+Ruby starts the multi-release process of moving some stdlib libraries from implicitly-available to "bundled gem, needs an explicit `require`." This accelerates further in 3.1+ — see `references/known-gotchas-reference.md`'s "default/bundled gems" entry for a confirmed real example (`OpenStruct`) and check each Ruby version's own release notes for the current list, since it keeps growing.
 
 ## `Hash#each` Argument Yielding
 
@@ -76,6 +76,6 @@ Minor behavior tightening around how `Hash#each` yields entries to a block with 
 
 ## What to Check Before Bumping
 
-1. Run the deprecation sweep (`references/deprecation-warnings.md`) — this hop has by far the highest warning-to-fix ratio of any Ruby hop in recent history; budget real time.
+1. Run the deprecation sweep (`references/deprecation-warnings-reference.md`) — this hop has by far the highest warning-to-fix ratio of any Ruby hop in recent history; budget real time.
 2. Grep gem sources directly for `URI.escape`/`URI.unescape` (the detection gap noted above).
 3. Audit the Gemfile for `aws-sdk` v2 (`gem "aws-sdk", "~> 2"`) and any similarly old, single-maintainer gems doing low-level metaprogramming — these are the most likely to hit `Proc.new` or similar removed-API issues at boot.

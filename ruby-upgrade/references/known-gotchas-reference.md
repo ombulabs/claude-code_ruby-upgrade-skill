@@ -103,4 +103,4 @@ Ruby has been steadily moving stdlib libraries from "always loaded" to "bundled 
 
 **Fix:** `gem "tzinfo-data", platforms: [:windows, :jruby]`. `:windows` covers mingw/mswin/x64_mingw; behavior-preserving, and clears the warning. (`:windows` has been accepted since Bundler 2.x, so it's safe even if some environment still runs an older bundler.)
 
-**Reminder on scope:** Bundler-major mechanics like this belong to a *Bundler* upgrade, not a *Ruby* one — captured here only because the two commonly travel together. A Bundler-major bump deserves its own PR (see `workflows/landing-workflow.md` on why a Bundler major is independent of the Ruby major).
+**Reminder on scope:** Bundler-major mechanics like this belong to a *Bundler* upgrade, not a *Ruby* one — captured here only because the two commonly travel together. A Bundler-major bump deserves its own PR (see `workflows/07-land-workflow.md` on why a Bundler major is independent of the Ruby major).

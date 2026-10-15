@@ -2,7 +2,7 @@
 
 **Purpose:** Provide a concrete baseline check when an app has no RSpec or Minitest suite with actual test files.
 
-**When to use:** Step 1 of the Ruby upgrade workflow, only after `test-suite-verification-workflow.md` finds no runnable suite.
+**When to use:** Step 1 of the Ruby upgrade workflow, only after `workflows/01-run-test-suite-workflow.md` finds no runnable suite.
 
 This workflow is not a replacement for adding tests. It is a minimum load-and-boot baseline so the upgrade report can say exactly what was checked before proceeding, and so upgrade risk can be reported honestly as "partial confidence" rather than implying full test coverage exists.
 
@@ -10,7 +10,7 @@ This workflow is not a replacement for adding tests. It is a minimum load-and-bo
 
 ## Step 1: Confirm There Is No Runnable Suite
 
-Already established by `test-suite-verification-workflow.md` Step 2 before arriving here — don't re-derive it, but do sanity-check nothing changed (e.g. a test dir was added since).
+Already established by `workflows/01-run-test-suite-workflow.md` Step 2 before arriving here — don't re-derive it, but do sanity-check nothing changed (e.g. a test dir was added since).
 
 ## Step 2: Syntax-Check Every Ruby File
 

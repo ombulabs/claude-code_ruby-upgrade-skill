@@ -28,7 +28,7 @@ Only when the user explicitly asks for it, and typically for one of:
 4. **Bump straight to the final target version** (Gemfile, `.ruby-version`, Dockerfile), not through each intermediate version's Gemfile state — there's no benefit to briefly pinning an intermediate version you're not going to commit.
 5. **Run Step 5's boot smoke test and expect compound failures.** A single stack trace may only reveal the *first* thing that broke; fixing it and re-running may reveal a second, third, and fourth issue in sequence, each hiding behind the previous one. Budget for several fix-and-retry cycles, not one.
 6. **Run the full test suite and treat every new failure as potentially having a distinct root cause** — resist the urge to assume "it's probably the same issue as before" once multiple minors' worth of removals are in play at once.
-7. **Land it and document the compound findings** — see `SKILL.md` Step 7, and add anything new to `references/known-gotchas.md` for the next multi-hop or single-hop project that hits the same thing.
+7. **Land it and document the compound findings** — see `SKILL.md` Step 7, and add anything new to `references/known-gotchas-reference.md` for the next multi-hop or single-hop project that hits the same thing.
 
 ## What Doesn't Change
 

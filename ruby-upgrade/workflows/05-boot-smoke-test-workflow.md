@@ -8,7 +8,7 @@
 
 ## Why a Resolver Check Isn't Enough
 
-A gem's `required_ruby_version` is a claim, not a guarantee. `bundle install` succeeding means the *declared* constraints are satisfiable — it says nothing about whether the gem's actual code still runs. Confirmed real example: `aws-sdk-core` 2.3.23 declared no problematic Ruby floor and installed cleanly under Ruby 3.2, but called `Proc.new` relying on implicit block capture — a feature fully removed in Ruby 3.0 — and raised `ArgumentError` on the very first `require`. See `references/known-gotchas.md` for this and other confirmed examples.
+A gem's `required_ruby_version` is a claim, not a guarantee. `bundle install` succeeding means the *declared* constraints are satisfiable — it says nothing about whether the gem's actual code still runs. Confirmed real example: `aws-sdk-core` 2.3.23 declared no problematic Ruby floor and installed cleanly under Ruby 3.2, but called `Proc.new` relying on implicit block capture — a feature fully removed in Ruby 3.0 — and raised `ArgumentError` on the very first `require`. See `references/known-gotchas-reference.md` for this and other confirmed examples.
 
 ## Step 1: Run a Command That Actually Boots the App
 
@@ -30,7 +30,7 @@ Look for a release that drops the removed API. If found, bump the gem and re-run
 
 ## Step 4: If No Fix Exists
 
-Check for a maintained fork (see `references/known-gotchas.md` for the `paperclip` → `kt-paperclip` example) or evaluate whether the gem can be replaced or dropped.
+Check for a maintained fork (see `references/known-gotchas-reference.md` for the `paperclip` → `kt-paperclip` example) or evaluate whether the gem can be replaced or dropped.
 
 ## Step 5: Repeat Until Clean
 
@@ -38,7 +38,7 @@ Boot failures are often sequential, not simultaneous — fixing the first one ca
 
 ## Step 6: Run the Full Test Suite
 
-Once the boot smoke test passes, run the full test suite (same command as `test-suite-verification-workflow.md`) — a clean boot does not guarantee every code path is exercised.
+Once the boot smoke test passes, run the full test suite (same command as `workflows/01-run-test-suite-workflow.md`) — a clean boot does not guarantee every code path is exercised.
 
 ---
 
