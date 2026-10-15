@@ -87,6 +87,7 @@ This table is for rough hop-distance planning only. Always check the specific ve
 ## Available Resources
 
 ### Version-Specific Guides (load the one for the hop in progress)
+- `version-guides/upgrade-2.6-to-2.7.md`
 - `version-guides/upgrade-2.7-to-3.0.md`
 - `version-guides/upgrade-3.0-to-3.1.md`
 - `version-guides/upgrade-3.1-to-3.2.md`
