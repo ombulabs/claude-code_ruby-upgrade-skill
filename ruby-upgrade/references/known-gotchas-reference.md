@@ -18,11 +18,13 @@ Real issues hit during actual Ruby upgrades, not generic advice. Add to this lis
 
 **Symptom:** `NoMethodError: undefined method 'escape' for URI:Module`, typically inside a gem generating a URL.
 
-**Cause:** `URI.escape`/`URI.unescape` were deprecated for years (with a runtime warning on every call) and fully removed in Ruby 3.0.
+**Cause:** `URI.escape`/`URI.unescape` were obsolete for years (Ruby 2.7 prints `URI.escape is obsolete` on every call, with or without `-W:deprecated`) and are removed in Ruby 3.0.
 
 **Confirmed real example:** `paperclip` (unmaintained since 2018) calls `URI.escape` in `lib/paperclip/url_generator.rb` on every single attachment URL it generates. Checked paperclip's own *last* release (6.1.0, also 2018) — never fixed, because the gem has had no maintenance since Active Storage replaced it in the Rails ecosystem.
 
 **Fix:** `kt-paperclip` is a maintained, actively-released fork that fixes this (uses `URI::RFC2396_Parser` instead) and stays drop-in compatible — same `Paperclip::` module, same require path, just a different gem name (`gem "kt-paperclip", require: "paperclip"`). General pattern: before assuming an abandoned gem forces a full migration to its replacement, check for an actively-maintained fork first.
+
+**Check the fork's own floor before choosing it.** Every `kt-paperclip` release from 5.4.0 on requires `activemodel >= 4.2`. On Rails 3.2 to 4.1 the only release that resolves is 4.4.0, which pins `bigdecimal` to exactly 1.3.5, and `bigdecimal` 1.3.5 fails to build its native extension on Ruby 3.2 and later (it builds on 2.7 and 3.1). On those apps the realistic options are vendoring the `paperclip` release the app runs and patching it for the new Ruby, or moving off Paperclip as part of the Rails upgrade.
 
 **Detection tip:** grep the gem's source for `URI.escape` / `URI.unescape` before upgrading, if you suspect an old gem in your dependency tree does file/URL handling — this specific method is a well-known Ruby 3.0 casualty and shows up in more old gems than just paperclip.
 
@@ -55,21 +57,22 @@ Not Ruby-version-specific, but very likely to happen *during* Ruby upgrade work 
 
 ## `Kernel#open` on a URL (open-uri's monkeypatch) — behavior silently changes across Ruby/open-uri versions
 
-**Symptom:** varies by Ruby/open-uri version, which is the trap — grepping for one exact error message from an old bug report will miss this on a different Ruby. Confirmed variants:
-- Ruby 3.2.11 (open-uri 0.3.0): `Errno::ENOENT (No such file or directory @ rb_sysopen - https://...)` — `Kernel#open` falls all the way through to a literal file open on the URL string.
-- Older Ruby/open-uri (seen in the wild on this same codebase, 2022 and 2023): `ArgumentError (bad argument (expected URI object or URI string))`, raised one frame further in, from open-uri's own deprecation-warning shim.
+**Symptom:** depends on the Ruby, which is the trap: grepping for one exact error message from an old bug report will miss it on another Ruby.
+- Ruby 3.0 and later: `Errno::ENOENT (No such file or directory @ rb_sysopen - https://...)`. `Kernel#open` treats the URL as a file path.
+- Ruby 2.7: the fetch still works, with `warning: calling URI.open via Kernel#open is deprecated, call URI.open directly or use URI#open`.
+- Older Ruby/open-uri (seen in the wild on the codebase below, before its move to Ruby 3): `ArgumentError (bad argument (expected URI object or URI string))`, raised from inside open-uri.
 
-**Cause:** `open-uri` has, for years, monkeypatched `Kernel#open` so that `open("https://...")` transparently fetches the URL instead of opening a local file — a very old, once-idiomatic Ruby pattern. That monkeypatch has been progressively weakened and eventually removed across Ruby's stdlib open-uri releases (0.3.0, bundled with Ruby 3.2 in this case, no longer patches `Kernel#open` for URL strings at all). `URI.open` (the explicit, always-supported form) keeps working the whole time — only the implicit `Kernel#open` shortcut degrades.
+**Cause:** requiring `open-uri` used to redefine `Kernel#open` so that `open("https://...")` fetched the URL instead of opening a local file, a once-idiomatic pattern. Ruby 2.7 deprecated that, and Ruby 3.0 removed it (NEWS for 3.0: "Requiring 'open-uri' no longer redefines `Kernel#open`").
 
-**Confirmed real example (a live upgrade, Ruby 2.7.2 → 3.2.11):** an app model called `open(uri).read` to fetch a user-uploaded file from S3. This exact line had already been reported broken twice before, in 2022 and again in 2023 (two separate GitHub issues, both showing the identical `ArgumentError` above, both apparently closed without a real fix landing) — then the Ruby 2.7 → 3.2 bump changed the symptom to `Errno::ENOENT` and it was reported a third time. Three bug reports, one un-fixed root cause, across four years.
+**Confirmed real example (a live upgrade, Ruby 2.7.2 → 3.2.11):** an app model called `open(uri).read` to fetch a user-uploaded file from S3. This exact line had already been reported broken twice before, in 2022 and again in 2023 (two separate GitHub issues, both showing the identical `ArgumentError` above, both apparently closed without a real fix landing). The move to Ruby 3.x then changed the symptom to `Errno::ENOENT` and it was reported a third time. Three bug reports, one un-fixed root cause, across four years.
 
 **Why the test suite and boot smoke test both missed it, three times:** two independent reasons stacked here, not just one — worth checking both when a bug like this survives an upgrade's verification steps:
 1. The boot smoke test only boots the app; it never invokes this controller action at all.
 2. Less obvious: the *feature's own test suite was green* the whole time because the test environment's file-attachment storage backend is local filesystem, not S3 — and the method containing the `open(uri)` call has an early return specifically for non-remote (non-`//`-prefixed) URLs. The buggy line is **structurally unreachable** under the test environment's config, regardless of how thorough the tests around it look. A green suite only proves the code paths it actually reaches were fine.
 
-**Fix:** use `URI.open(uri)` explicitly — never bare `open(url_string)`. This works across all Ruby/open-uri versions, past and future.
+**Fix:** parse, then open: `URI.parse(url).open` (with `open-uri` required). Do not swap in `URI.open(url)` blindly: for a string that is not a URL, `URI.open` falls back to `Kernel#open`, which reads a local file on every Ruby and, up to Ruby 3.3, runs a command when the string starts with `|` (checked: `URI.open("|echo pwned").read` returns `"pwned\n"` on 3.0 to 3.3; 3.3 warns, 4.0 removed it). With a user-supplied URL that is a file read or a command injection. `URI.parse("/etc/passwd")` returns a URI with no `open` method, so `URI.parse(url).open` raises instead.
 
-**Detection tip:** grep for bare `open(` (not `File.open`, not `URI.open`, not `.open`) with a URL-shaped argument (a variable literally named `uri`/`url`, or a string starting with `http`). This pattern is a holdover from pre-2015-era Rails tutorials and shows up more often in older codebases than you'd expect. If the app has any history of "mysterious 500s on file download/upload that seem to fix themselves," this is worth checking even outside of an active version-upgrade — it can lie dormant for years and resurface on totally unrelated deploys.
+**Detection tip:** grep for bare `open(` and for `URI.open(` (not `File.open`, not `.open`) with a URL-shaped argument (a variable literally named `uri`/`url`, or a string starting with `http`). This pattern is a holdover from pre-2015-era Rails tutorials and shows up more often in older codebases than you'd expect. If the app has any history of "mysterious 500s on file download/upload that seem to fix themselves," this is worth checking even outside of an active version-upgrade — it can lie dormant for years and resurface on totally unrelated deploys.
 
 ## Default/bundled gems that stop being implicitly available
 
@@ -79,8 +82,8 @@ Ruby has been steadily moving stdlib libraries from "always loaded" to "bundled 
 
 **Fix:** add the explicit `require` for whatever stdlib class your code uses directly, rather than relying on some other gem to have required it first. Cheap, safe regardless of Ruby version, and exactly the kind of thing that should be true regardless of whether this specific instance was actually caused by the Ruby bump or a coincident gem bump.
 
-**Confirmed real example — `ostruct` at Ruby 4.0 (a live upgrade, 3.4.9 → 4.0.4):** `ostruct` *leaves the default gems* in Ruby 4.0 (becomes a bundled gem). Under Bundler that means `require "ostruct"` is no longer satisfied unless the gem is in the Gemfile — and it's not app code that requires it here, it's **Rails' own boot path** (`zeitwerk` requires `ostruct`), so the app fails to *boot* on 4.0, not just at some app call site. Two things worth noting about how it was caught and fixed:
-- **The pre-bump sweep on 3.4.9 caught it** as a warning (`ostruct ... will no longer be part of the default gems starting from Ruby 4.0.0`), emitted from inside zeitwerk. This is the payoff of Workflow 02's sweep running on the *current* minor: the removal is announced one minor ahead.
+**Confirmed real example — `ostruct` at Ruby 4.0 (a live upgrade, 3.4.9 → 4.0.4):** `ostruct` *leaves the default gems* in Ruby 4.0 (becomes a bundled gem). Under Bundler that means `require "ostruct"` is no longer satisfied unless the gem is in the Gemfile — and it's not app code that requires it here but a gem loaded during Rails boot, so the app fails to *boot* on 4.0, not just at some app call site. Two things worth noting about how it was caught and fixed:
+- **The pre-bump sweep on 3.4.9 caught it** as a warning (`ostruct ... will no longer be part of the default gems starting from Ruby 4.0.0`), whose location pointed at zeitwerk. Zeitwerk does not use `ostruct`: it wraps `Kernel#require`, so its file shows up in the stack of later requires. The gem that actually requires `ostruct` is found with `grep -rln "require ['\"]ostruct" $(bundle show --paths)`. This is the payoff of Workflow 02's sweep running on the *current* minor: the removal is announced one minor ahead.
 - **Fix is `gem "ostruct"` in the Gemfile** (not an app-code `require`), because the consumer is a dependency, not your own code. Harmless on the current Ruby, required on the target — so add it unconditionally, no `NextRails.next?` needed. This generalizes: when the thing that needs the now-bundled gem is a *gem* (especially a framework), the fix is a Gemfile entry, not a `require` in your app.
 
 ## A pinned linter/analyzer rejects the *new* Ruby as an unknown target (RuboCop)
