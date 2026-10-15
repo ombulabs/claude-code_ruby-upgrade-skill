@@ -114,7 +114,7 @@ Ruby has been steadily moving stdlib libraries from "always loaded" to "bundled 
 
 **Cause:** a precompiled gem carries binaries for a fixed list of Rubies and declares only those. *Checked:* nokogiri 1.13.10's `x86_64-linux` gem requires Ruby `>= 2.6, < 3.2.dev`, and its source (`ruby` platform) gem requires only `>= 2.6.0`. Which one Bundler picks depends on the lockfile's `PLATFORMS`.
 
-**Fix:** move the gem to a release whose precompiled gems cover the target Ruby, and check `ruby_limits.rb` output for both platforms; or accept the source build and install the compiler and headers in the image.
+**Fix:** move the gem to a release whose precompiled gems cover the target Ruby (check with `gem spec NAME -v VERSION --platform x86_64-linux --remote required_ruby_version`; `scripts/ruby_limits.rb` reads whichever platform rubygems.org returns first), or accept the source build and install the compiler and headers in the image.
 
 ## concurrent-ruby 1.3.5 breaks Active Support 7.0
 
