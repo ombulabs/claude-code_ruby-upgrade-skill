@@ -31,9 +31,10 @@ grep -rnE "require ['\"](test/unit|minitest)" test spec config $(bundle show --p
 # Gemfile
 group :test do
   gem "minitest", "~> 4.7"
-  gem "test-unit", "~> 3.0"
+  gem "test-unit", ">= 3.0", "< 3.7.1"
 end
 ```
+The upper bound keeps the entry loadable on 1.9.3 and 2.0, where it should land first: from 3.7.1 test-unit's `lib/test-unit.rb` uses `__dir__` (see `references/legacy-gotchas-reference.md`).
 
 #### Native Extensions Using Removed C APIs Fail to Compile
 

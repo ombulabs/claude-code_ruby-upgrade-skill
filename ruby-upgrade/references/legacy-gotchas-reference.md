@@ -42,9 +42,11 @@ Run specs with `bin/rspec`, not `rspec`.
 ```ruby
 group :test do
   gem "minitest", "~> 4.7"
-  gem "test-unit", "~> 3.0"
+  gem "test-unit", ">= 3.0", "< 3.7.1"
 end
 ```
+
+The upper bound matters while the app still runs 1.9.3, where these entries should land first: test-unit 3.7.1 and later use `__dir__` in `lib/test-unit.rb`, which is the file `Bundler.require` loads for `gem "test-unit"`, so the app dies with `undefined local variable or method '__dir__' for Test::Unit:Module`. *Reproduced:* 3.6.9 and 3.7.0 load on 1.9.3, 3.7.1 to 3.7.8 fail, and `require "test/unit"` works with all of them, which hides it in a quick check. Lift the bound once 1.9.3 is gone.
 
 ### capybara 2.0.x: `Capybara::Result` does not parse on Ruby 2.7+
 
