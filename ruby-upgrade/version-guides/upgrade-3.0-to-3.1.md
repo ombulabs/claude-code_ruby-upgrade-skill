@@ -65,7 +65,7 @@ Or move `mail` to 2.8.0+, which declares them.
 #### error_highlight Adds a Snippet to `Exception#message`
 
 **What Changed:**
-On 3.1, `error_highlight` appends the failing line and a `^^^^` marker to the `message` of `NameError`/`NoMethodError` raised from a source file: ``"undefined method `zork' for nil:NilClass\n\n  nil.zork\n     ^^^^^"``. Tests that compare a message with `eq` fail; `match` and `include` still pass. Ruby 3.2 moves the snippet to `detailed_message`, so `message` is plain again.
+On 3.1, `error_highlight` appends the failing line and a `^^^^` marker to the `message` of `NameError`/`NoMethodError` raised from a source file: ``"undefined method `zork' for nil:NilClass\n\n  nil.zork\n     ^^^^^"``. Tests that compare `e.message` with `eq` fail; `match` and `include` still pass. RSpec's `raise_error(Klass, "message")` is not affected: it compares `original_message`, which error_highlight leaves alone (checked in rspec-expectations 3.12.3). Ruby 3.2 moves the snippet to `detailed_message`, so `message` is plain again.
 
 **Detection:**
 ```bash
