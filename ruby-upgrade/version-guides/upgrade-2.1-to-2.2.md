@@ -41,7 +41,7 @@ The upper bound keeps the entry loadable on 1.9.3 and 2.0, where it should land 
 **What Changed:**
 APIs deprecated since 1.9 are removed: `TRAP_BEG`/`TRAP_END`, `rb_thread_blocking_region`, `rb_thread_select`, `Check_SafeStr` and others (the full list is in the NEWS). Gems that still use them fail in `bundle install`: `error: 'TRAP_BEG' undeclared`.
 
-**Detection:** `bundle install` on 2.2 names each failing gem. *Reproduced:* `mysql2` 0.3.12b5 fails, 0.3.21 builds.
+**Detection:** `bundle install` on 2.2 names each failing gem. *Reproduced:* `mysql2` 0.3.12b5 fails, 0.3.21 builds; `eventmachine` 1.0.3 (pulled in by `thin`) fails on `rb_thread_select`, 1.0.4 builds.
 
 **Fix:** bump each one to a release that builds; see `references/legacy-gotchas-reference.md`.
 

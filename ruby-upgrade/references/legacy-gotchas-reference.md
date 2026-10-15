@@ -75,7 +75,8 @@ end
 
 | Gem | Fails on | Error | First release that builds |
 |---|---|---|---|
-| `mysql2` 0.3.12b5 | 2.2+ (`TRAP_BEG` removed, see the 2.2 NEWS) | `'TRAP_BEG' undeclared` | 0.3.21 builds on 2.3 (*reproduced*) |
+| `mysql2` 0.3.12b5 | 2.2+ (`TRAP_BEG` removed, see the 2.2 NEWS) | `'TRAP_BEG' undeclared` | 0.3.21 builds on 2.2 and 2.3 (*reproduced*) |
+| `eventmachine` 1.0.0 to 1.0.3 (through `thin`) | 2.2+ (`rb_thread_select` removed) | `'rb_thread_select' was not declared` | 1.0.4 builds on 2.2 (*reproduced*) |
 | `json` 1.8.3 | 2.4+ (`rb_cFixnum` removed with the Integer unification) | `'rb_cFixnum' undeclared` | 1.8.6 builds on 2.4 (*reproduced*) |
 | `bigdecimal` 1.3.5 | 3.2+ | `Failed to build gem native extension` | builds on 2.7 and 3.1 (*reproduced*) |
 
