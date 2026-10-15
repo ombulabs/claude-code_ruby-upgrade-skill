@@ -1,6 +1,6 @@
 # Workflow 00: Verify Latest Patch
 
-**Purpose:** Get the app onto the latest patch of its *current* Ruby minor before any minor hop. For Ruby, the latest patch of a minor is where that minor's warnings about the *next* minor's removals accumulate, so an old patch makes Workflow 02's deprecation sweep look cleaner than it is.
+**Purpose:** Get the app onto the latest patch of its *current* Ruby minor, as its own small change, before any minor hop. The minor hop then starts from a Ruby with every fix of its line, and none of its failures can come from a patch bump made at the same time.
 
 **When to use:** MANDATORY PRE-STEP, before any other work. For a multi-hop upgrade, again at the start of every hop.
 
@@ -37,4 +37,8 @@ Proceed to Workflow 01 (`workflows/01-run-test-suite-workflow.md`).
 
 ## Why latest patch, specifically
 
-"Patches carry security and bug fixes" is true, but it holds for every app whether or not an upgrade is planned. The upgrade-specific reason is different: Ruby adds deprecation warnings for the next minor's removals during a minor's patch series, so a late `2.7.z` warns about more 3.0 removals than `2.7.0` did. Running Workflow 02 on an old patch can pass clean and still leave breakage for the target minor, because the warning that would have caught it was not in that patch yet.
+- **One cause per change.** A patch bump is low risk but not zero (each one changes default gem versions, and 2.7.2 changed a default, see below). Landing it alone means the minor hop's failures all come from the minor hop.
+- **The line's own fixes.** Bugs fixed in the current minor's later patches, including in its default gems, would otherwise show up as noise in Workflows 01 and 02.
+- **EOL lines get no more patches.** On an EOL minor this check is quick: the latest patch is final, and the hop itself is the priority.
+
+Do not expect a later patch to warn about more of the next minor's removals: checked against Ruby's own `lib/bundled_gems.rb`, the list of default gems that warn before leaving the defaults names the same gems in 3.4.1 and 3.4.11, and in 3.3.12 the same as in 3.3.0 minus `racc`, which 3.3.0 listed by mistake (it had already left the defaults in 3.3). The one patch-level change that matters for the sweep runs the other way: 2.7.0 and 2.7.1 print deprecation warnings by default, 2.7.2 and later do not, so Workflow 02 always turns them on explicitly (`-W:deprecated`).

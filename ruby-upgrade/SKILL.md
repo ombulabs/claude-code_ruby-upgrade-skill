@@ -19,7 +19,7 @@ This skill is self-contained. It does not assume you have read or loaded any oth
 
 ## Core Methodology
 
-1. **Latest patch first.** Before any minor hop, get onto the latest patch of the *current* minor. Workflow 00 explains why: the reason is different from why you'd do the same thing for a Rails patch bump.
+1. **Latest patch first.** Before any minor hop, get onto the latest patch of the *current* minor, as its own small change, so the minor hop starts from a Ruby with every bug fix of its line and its failures are not mixed with a patch bump's.
 2. **One minor version at a time.** Never jump two or more minors in a single hop, except as an explicit, user-approved exception for low-stakes apps.
 3. **Deprecation warnings before the bump.** Ruby silently accumulates warnings about next-minor removals; turn them on and clear them before touching the Gemfile.
 4. **Gemfile audit for Ruby-floor blockers**, both the kind Bundler can see (declared `required_ruby_version`) and the kind it can't (a gem's actual code calling something the target Ruby removed).
@@ -116,7 +116,7 @@ For each hop, run these in order and read each file when you reach it. Gates blo
 
 | #  | Name | Purpose | File |
 |----|------|---------|------|
-| 00 | Verify latest patch | MANDATORY PRE-STEP. Current minor on its latest patch, so the sweep sees every warning | `workflows/00-verify-latest-patch-workflow.md` |
+| 00 | Verify latest patch | MANDATORY PRE-STEP. Current minor on its latest patch, landed as its own change | `workflows/00-verify-latest-patch-workflow.md` |
 | 01 | Run test suite | MANDATORY FIRST STEP. Record the suite's baseline | `workflows/01-run-test-suite-workflow.md` |
 | 02 | Resolve deprecation warnings | Turn on Ruby's silent deprecation warnings and fix the app-code ones on the current Ruby | `workflows/02-resolve-deprecation-warnings-workflow.md` |
 | 03 | Audit Gemfile Ruby floor | Find the gems that block the target Ruby, declared or not | `workflows/03-audit-gemfile-ruby-floor-workflow.md` |
