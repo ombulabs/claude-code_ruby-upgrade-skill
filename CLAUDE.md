@@ -6,10 +6,6 @@ This file captures the conventions to follow when working in this repo. They mat
 
 - `bin/lint-skill` checks the skill's consistency: paths in prose exist, no file is orphaned, `SKILL.md` lists exactly the files on disk, workflows are numbered `00..NN` without gaps and open with the shared header, `Step N` headers run `1..N`, the version-guide chain has no gaps, and guide entries are not numbered or referenced by number. Run it before every commit; CI runs it too. Plain Ruby, no gems.
 
-## Open source: no client names
-
-This skill is public. Its lessons come from real upgrades of client apps, and they go in only as generic findings: no client, company or application name, no app-specific model, table or route names, no internal URLs. Not in files, examples, commit messages or branch names. Describe the source as "a Rails 3.2 app" or "a production app". Before each commit, grep the diff and the message for the names of the apps the lesson came from.
-
 ## No CHANGELOG
 
 The repo has no changelog file. The history is git: every commit explains why in its body, and that is where the provenance of a rule goes, not the workflow or guide that states the rule.
@@ -46,6 +42,3 @@ Assign by blast radius and reversibility, not by how much code usually changes.
 
 When unsure: would a typical app's suite fail to run after the bump without this fix? HIGH. Would it run but hit a blocker on the next hop for a noticeable class of apps? MEDIUM. Otherwise LOW.
 
-## Scripts (`ruby-upgrade/scripts/`)
-
-Scripts the skill runs inside the user's app run with the app's Ruby, which may be very old. Keep them stdlib only, and compatible with the oldest Ruby the version guides cover: no `&.`, no `<<~`, no keyword arguments with required keys, no `String#match?`, no `Array#sum`, no `then`. Prove compatibility by running the script's `--self-test` in that Ruby's Docker image, not by reading it. Read UTF-8 files with an explicit encoding: old images default to a US-ASCII locale.
