@@ -107,3 +107,17 @@ Ruby has been steadily moving stdlib libraries from "always loaded" to "bundled 
 **Fix:** `gem "tzinfo-data", platforms: [:windows, :jruby]`. `:windows` covers mingw/mswin/x64_mingw; behavior-preserving, and clears the warning. (`:windows` has been accepted since Bundler 2.x, so it's safe even if some environment still runs an older bundler.)
 
 **Reminder on scope:** Bundler-major mechanics like this belong to a *Bundler* upgrade, not a *Ruby* one — captured here only because the two commonly travel together. A Bundler-major bump deserves its own PR (see `workflows/07-land-workflow.md` on why a Bundler major is independent of the Ruby major).
+
+## A precompiled native gem declares a Ruby ceiling its source gem does not
+
+**Symptom:** on the new Ruby, Bundler reports that a locked native gem (nokogiri, grpc, sqlite3, google-protobuf) requires an older Ruby, or quietly compiles it from source on a machine without the toolchain, while the same version installed fine on the old Ruby.
+
+**Cause:** a precompiled gem carries binaries for a fixed list of Rubies and declares only those. *Checked:* nokogiri 1.13.10's `x86_64-linux` gem requires Ruby `>= 2.6, < 3.2.dev`, and its source (`ruby` platform) gem requires only `>= 2.6.0`. Which one Bundler picks depends on the lockfile's `PLATFORMS`.
+
+**Fix:** move the gem to a release whose precompiled gems cover the target Ruby, and check `ruby_limits.rb` output for both platforms; or accept the source build and install the compiler and headers in the image.
+
+## concurrent-ruby 1.3.5 breaks Active Support 7.0
+
+**Not a Ruby-version issue**, but it lands in Ruby hops through the relock: an unconstrained `bundle update` takes concurrent-ruby to 1.3.5, which stopped loading `logger`, and Active Support 7.0 then fails at boot with `uninitialized constant ActiveSupport::LoggerThreadSafeLevel::Logger (NameError)`. *Reproduced* with Active Support 7.0.8: concurrent-ruby 1.3.4 loads, 1.3.5 fails, and `require "logger"` before Rails loads fixes it.
+
+**Fix:** relock conservatively (`bundle update --conservative <gems>`), pin `concurrent-ruby` below 1.3.5 while on Active Support 7.0, or add `require "logger"` at the top of `config/boot.rb`. `scripts/lock_diff.rb` shows the move.
