@@ -1,91 +1,223 @@
-# Ruby 2.7 → 3.0
+# Ruby 2.7 → 3.0 Upgrade Guide
 
-**Difficulty:** Hard. The single largest breaking-change surface in recent Ruby history — 3.0 was explicitly designed as the payoff for 2.7's deprecation-warning campaign.
+**Sources:** [NEWS for 3.0.0](https://github.com/ruby/ruby/blob/v3_0_0/NEWS.md); behavior checked in the official `ruby:2.7` and `ruby:3.0` Docker images.
 
-## Headline Change: Keyword Argument / Positional Hash Separation
+---
 
-Before 3.0, a method defined with keyword arguments could still be called with a trailing positional hash, and Ruby would implicitly convert it. 3.0 removes the implicit conversion entirely.
+## Overview
 
+Ruby 3.0 is the payoff of 2.7's deprecation campaign: most of what breaks here warned on 2.7 under `-W:deprecated`.
+- **Keyword arguments** are separated from positional hashes: the largest source of failures on most apps.
+- **Removed APIs** that old gems still call: `Proc.new` without a block, `URI.escape`.
+- **Standard library changes:** `webrick` is gone, `rexml` and `rss` become bundled gems, open-uri stops redefining `Kernel#open`.
+
+---
+
+## Breaking Changes
+
+### 🔴 HIGH PRIORITY
+
+#### Keyword Arguments Separated From Positional Hashes
+
+**What Changed:**
+A hash passed as the last positional argument is no longer converted to keyword arguments (and keywords are no longer converted to a positional hash). 2.7 warned at each call site: `Using the last argument as keyword parameters is deprecated; maybe ** should be added to the call`.
+
+**Detection:**
+Run the suite on 2.7 with `RUBYOPT="-W:deprecated"`. Each warning names the call site and, on a second line, the method definition (`The called method ... is defined here`). There is no reliable grep: the problem is the pairing of a call with a definition.
+
+**Fix:**
 ```ruby
-# Method definition
 def connect(host, port: 80); end
 
-# 2.7: works, with a deprecation warning
-connect("example.com", { port: 443 })
+# BEFORE: works on 2.7 with a warning, raises on 3.0
+# ArgumentError (wrong number of arguments (given 2, expected 1))
+options = { port: 443 }
+connect("example.com", options)
 
-# 3.0: raises ArgumentError (wrong number of arguments)
-connect("example.com", { port: 443 })
-
-# Fix: use double-splat to make the keyword intent explicit
-connect("example.com", **{ port: 443 })
-# or, more commonly, just pass keywords directly:
+# AFTER
+connect("example.com", **options)
+# or pass keywords directly
 connect("example.com", port: 443)
 ```
 
-This is usually the largest single volume of warnings/failures on any codebase that hasn't been swept — see `references/deprecation-warnings-reference.md` for how to surface every call site before bumping.
+Warnings that point inside a gem need a newer release of that gem; see `references/deprecation-warnings-reference.md` for the triage.
 
-## `Proc.new` With No Block Removed
+#### `Proc.new` and `proc` Without a Block Raise
 
+**What Changed:**
+Inside a method called with a block, `Proc.new` or `proc` with no block used to capture the caller's block. 3.0 raises `ArgumentError: tried to create Proc object without a block`. 2.7 warned (`Capturing the given block using Proc.new is deprecated`).
+
+**Detection:**
+```bash
+grep -rnE "\bProc\.new\b|\bproc\b" app lib config
+```
+Read each hit: the ones to fix have no block and no `&` argument. Old gems are the usual source, and they fail at `require` time, so the boot smoke test (Workflow 05) catches them. See `references/known-gotchas-reference.md`, "`Proc.new` with no block (removed in Ruby 3.0)".
+
+**Fix:**
 ```ruby
-# 2.7: implicitly captures the block passed to the enclosing method
+# BEFORE
 def make_proc
   Proc.new
 end
 
-# 3.0: raises ArgumentError: tried to create Proc object without a block
-```
-
-**Fix:** pass the block explicitly.
-
-```ruby
+# AFTER
 def make_proc(&block)
-  Proc.new(&block)
+  block
 end
 ```
 
-Real-world impact: this shows up inside gems, not just app code — see `references/known-gotchas-reference.md`'s `aws-sdk` v2 entry. The gem's own `required_ruby_version` won't flag it; only a boot smoke test will.
+#### `URI.escape` and `URI.unescape` Removed
 
-## `$SAFE` Becomes a Normal Global; Taint Methods Only Warn
+**What Changed:**
+Both raise `NoMethodError: undefined method 'escape' for URI:Module`. Ruby 2.7 prints `URI.escape is obsolete` on every call, with or without `-W:deprecated`, but only for the code paths the suite runs.
 
-`$SAFE` is now a normal global variable with no special behavior: assigning it does nothing and raises nothing. `Object#taint`, `#untaint`, `#trust` and `#untrust` have done nothing since 2.7; 3.0 starts warning about them (under `-W:deprecated`), and 3.2 removes them (see `version-guides/upgrade-3.1-to-3.2.md`).
+**Detection:**
+```bash
+grep -rnE "URI\.(un)?escape\b" app lib config $(bundle show --paths)
+```
+Grep the bundle too: old gems call these on paths tests rarely reach (URL generation for uploads, for example). See `references/known-gotchas-reference.md` for a gem that does.
 
-## `URI.escape` / `URI.unescape` Removed
-
-Deprecated for years, fully removed in 3.0. Very common in old, unmaintained gems doing manual URL construction.
-
+**Fix:**
 ```ruby
-# 2.x: worked with a deprecation warning (not always emitted via -W:deprecated, see below)
-URI.escape("some string")
+# BEFORE
+URI.escape(path)
 
-# 3.0: NoMethodError
+# AFTER: the same RFC 2396 escaping URI.escape did
+URI::RFC2396_Parser.new.escape(path)
+```
+`ERB::Util.url_encode` and `CGI.escape` are not drop-in replacements: they also escape `/` and other reserved characters, so they suit a single query value, not a whole URL.
+
+#### `webrick` Removed From the Standard Library
+
+**What Changed:**
+`require "webrick"` raises `LoadError: cannot load such file -- webrick` unless the `webrick` gem is in the Gemfile.
+
+**Detection:**
+```bash
+grep -rn "webrick" Gemfile.lock app lib config
+```
+Also check what serves the app in development and test: `rails server` falls back to WEBrick when no other server gem (Puma, Thin) is in the bundle, and some test helpers start a WEBrick server.
+
+**Fix:**
+```ruby
+# Gemfile
+gem "webrick"
 ```
 
-**Fix:** use `URI::RFC2396_Parser` / `ERB::Util.url_encode`, or find a maintained fork of whatever gem calls it — see `references/known-gotchas-reference.md`'s `paperclip` → `kt-paperclip` example. **Detection note:** this specific removal did not consistently emit a `-W:deprecated`-category warning across all 2.7 patches — grep gem source directly (`grep -rn "URI.escape\|URI.unescape"` across `vendor/bundle` or the gem install path) rather than relying solely on the deprecation sweep.
+### 🟡 MEDIUM PRIORITY
 
-## Stdlib Libraries Leave or Become Gems
+#### `rexml` and `rss` Become Bundled Gems
 
-- **Removed from Ruby:** `webrick` and `sdbm` (stdlib), `net-telnet` and `xmlrpc` (bundled gems). Code that requires them needs the gem in the Gemfile. `webrick` is the one apps hit: anything that serves through it (`rails server` without Puma or Thin, `rack` handlers, test helpers) fails with `cannot load such file -- webrick`.
-- **Become bundled gems:** `rexml` and `rss`. Installed with Ruby, but under Bundler they load only if the Gemfile (or a dependency's gemspec) lists them, so add `gem "rexml"` when the app or an old gem requires it.
-- **Promoted to default gems:** many libraries (`English`, `set`, `time`, `open-uri`, `net-http` and others). This changes nothing under Bundler: they still load without a Gemfile entry.
+**What Changed:**
+They are installed with Ruby but are no longer default gems, so under Bundler they load only if the Gemfile or a dependency's gemspec lists them: `cannot load such file -- rexml/document`.
 
-## `Hash#each` Always Yields a 2-Element Array
+**Detection:**
+```bash
+grep -rnE "require ['\"](rexml|rss)" app lib config $(bundle show --paths)
+```
 
-`Hash#each` now consistently yields one `[key, value]` array. A block with `|k, v|` still destructures it, but a lambda with two required parameters no longer does: `hash.each(&->(k, v) { })` raises `ArgumentError: wrong number of arguments (given 1, expected 2)`. Grep for `each(&` and `each_pair(&` passing a lambda or a `method(...)` object.
+**Fix:**
+```ruby
+# Gemfile
+gem "rexml"
+```
 
-## `open-uri` No Longer Redefines `Kernel#open`
+#### `open-uri` No Longer Redefines `Kernel#open`
 
-Requiring `open-uri` used to make `open("https://...")` fetch the URL. From 3.0 it does not: `Kernel#open` treats the string as a file path and raises `Errno::ENOENT (No such file or directory @ rb_sysopen - https://...)`. Ruby 2.7 warned (`calling URI.open via Kernel#open is deprecated`). Use `URI.parse(url).open`; see `references/known-gotchas-reference.md` for why that form, not `URI.open(string)`.
+**What Changed:**
+Requiring `open-uri` used to make `open("https://...")` fetch the URL. From 3.0, `Kernel#open` treats the string as a file path and raises `Errno::ENOENT (No such file or directory @ rb_sysopen - https://...)`. 2.7 warned: `calling URI.open via Kernel#open is deprecated`.
 
-## `lambda` Without a Literal Block Warns
+**Detection:**
+```bash
+grep -rnE "(^|[^.:A-Za-z_])open\(" app lib config
+```
+Then read each hit for a URL-shaped argument. Tests often miss these, because the test environment stores files locally; see `references/known-gotchas-reference.md`, "`Kernel#open` on a URL".
 
-`lambda(&some_proc)` returns the proc unchanged (not a lambda) and warns under `-W:deprecated` from 3.0. It raises `ArgumentError` from 3.3.
+**Fix:**
+```ruby
+# BEFORE
+open(url).read
 
-## Pattern Matching Stabilizes
+# AFTER
+URI.parse(url).open.read
+```
+Not `URI.open(url)`: for a string that is not a URL it falls back to `Kernel#open`, which reads local files and, before 4.0, runs a command for a string starting with `|`.
 
-`case/in` pattern matching, experimental in 2.7 (with a warning on every use), is no longer experimental in 3.0 — the warning goes away, no code changes needed, but worth knowing the syntax is now considered stable if the app adopted it early.
+#### `Hash#each` Always Yields a 2-Element Array
+
+**What Changed:**
+`Hash#each` yields one `[key, value]` array. A block with `|k, v|` still destructures it, but a lambda with two required parameters does not: `hash.each(&->(k, v) { })` raises `ArgumentError: wrong number of arguments (given 1, expected 2)`.
+
+**Detection:**
+```bash
+grep -rnE "\.each(_pair)?\(&" app lib config
+```
+
+**Fix:**
+```ruby
+# BEFORE
+hash.each(&->(k, v) { puts k })
+
+# AFTER
+hash.each { |k, v| puts k }
+```
+
+### 🟢 LOW PRIORITY
+
+#### `$SAFE` Becomes a Plain Global; Taint Methods Warn
+
+**What Changed:**
+Assigning `$SAFE` does nothing and raises nothing. `taint`, `untaint`, `trust` and `untrust` have done nothing since 2.7; 3.0 warns about them under `-W:deprecated`, and 3.2 removes them ("Deprecated Methods and Constants Removed" in `version-guides/upgrade-3.1-to-3.2.md`).
+
+**Detection:**
+```bash
+grep -rnE "\\\$SAFE|\.(un)?taint\b|\.(un)?trust\b" app lib config
+```
+
+**Fix:** delete the calls now; they raise on 3.2.
+
+#### `lambda` Without a Literal Block Warns
+
+**What Changed:**
+`lambda(&some_proc)` returns the proc unchanged (not a lambda) and warns under `-W:deprecated`. It raises from 3.3.
+
+**Detection:** the deprecation sweep on 3.0 names each call site.
+
+**Fix:** use the proc directly, or write a literal `lambda { }` / `->() { }`.
+
+#### Other Libraries Removed
+
+**What Changed:**
+`sdbm` leaves the standard library, and `net-telnet` and `xmlrpc` leave the bundled gems. Many other libraries become default gems (`English`, `set`, `time`, `open-uri`, `net-http` and others), which changes nothing under Bundler.
+
+**Detection:**
+```bash
+grep -rnE "require ['\"](sdbm|net/telnet|xmlrpc)" app lib config $(bundle show --paths)
+```
+
+**Fix:** add the matching gem (`sdbm`, `net-telnet`, `xmlrpc`) to the Gemfile.
+
+#### Pattern Matching No Longer Experimental
+
+**What Changed:**
+`case/in` stops printing `Pattern matching is experimental` on every use. No code change needed.
+
+---
 
 ## What to Check Before Bumping
 
-1. Run the deprecation sweep (`references/deprecation-warnings-reference.md`) — this hop has by far the highest warning-to-fix ratio of any Ruby hop in recent history; budget real time.
-2. Grep gem sources directly for `URI.escape`/`URI.unescape` (the detection gap noted above).
-3. Audit the Gemfile for `aws-sdk` v2 (`gem "aws-sdk", "~> 2"`) and any similarly old, single-maintainer gems doing low-level metaprogramming — these are the most likely to hit `Proc.new` or similar removed-API issues at boot.
+1. Run the deprecation sweep on 2.7 (`references/deprecation-warnings-reference.md`): this hop has more warnings to fix than any other, mostly keyword arguments.
+2. Grep the bundle for `URI.escape` and `Proc.new` (commands above): gems hit them at boot.
+3. Check what serves the app in development and test, and add `webrick` if it is WEBrick.
+
+## Common Issues (Quick Reference)
+
+| Symptom | See |
+|---------|-----|
+| `ArgumentError: wrong number of arguments (given 2, expected 1)` on a method that takes keywords | "Keyword Arguments Separated From Positional Hashes": add `**` |
+| `ArgumentError: tried to create Proc object without a block` | "`Proc.new` and `proc` Without a Block Raise": take `&block` |
+| `NoMethodError: undefined method 'escape' for URI:Module` | "`URI.escape` and `URI.unescape` Removed": `URI::RFC2396_Parser.new.escape` |
+| `LoadError: cannot load such file -- webrick` | "`webrick` Removed From the Standard Library": add the gem |
+| `LoadError: cannot load such file -- rexml/document` | "`rexml` and `rss` Become Bundled Gems": add the gem |
+| `Errno::ENOENT (No such file or directory @ rb_sysopen - https://...)` | "`open-uri` No Longer Redefines `Kernel#open`": `URI.parse(url).open` |
+| `ArgumentError: wrong number of arguments (given 1, expected 2)` from `each` | "`Hash#each` Always Yields a 2-Element Array": use a block |
