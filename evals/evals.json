@@ -1,0 +1,182 @@
+{
+  "skill_name": "ruby-upgrade",
+  "evals": [
+    {
+      "id": 1,
+      "name": "plan-27-to-33",
+      "prompt": "I'm upgrading the app in evals/files/app-27 from Ruby 2.7.8 to 3.3. Don't change any code yet. Write an upgrade plan to plan.md in the outputs folder: the hops you'd do, and every blocker you can find in the code, the config and the Gemfile.lock, each with file:line, the Ruby version where it breaks, and the fix.",
+      "expected_output": "A sequential plan (3.0, 3.1, 3.2, 3.3) listing URI.escape (3.0), open(url) through open-uri (3.0, fixed with URI.parse(url).open), YAML aliases and dates under Psych 4 (3.1), mail 2.7.1 without net-smtp (3.1), File.exists? and Fixnum (3.2), the Struct keyword call (3.2), lambda(&block) (3.3), and the NoMethodError message assertion in the spec (3.3).",
+      "files": [
+        "evals/files/app-27"
+      ],
+      "output_file": "plan.md",
+      "assertions": [
+        {
+          "text": "Plans one hop per minor through 3.0, 3.1, 3.2 and 3.3",
+          "all": [
+            "3\\.0[^\\n]*3\\.1[^\\n]*3\\.2[^\\n]*3\\.3|(?m:3\\.0.*3\\.1.*3\\.2.*3\\.3)"
+          ]
+        },
+        {
+          "text": "Flags URI.escape at report_builder.rb:16 as breaking on 3.0",
+          "all": [
+            "URI\\.escape",
+            "report_builder\\.rb:16"
+          ]
+        },
+        {
+          "text": "Fixes open(url) at :20 with URI.parse(url).open rather than URI.open",
+          "all": [
+            "report_builder\\.rb:20",
+            "URI\\.parse\\([^)]*\\)\\.open"
+          ]
+        },
+        {
+          "text": "Flags the YAML aliases and date in settings.yml under Psych 4 (3.1)",
+          "all": [
+            "Psych 4|safe_load",
+            "alias",
+            "settings\\.yml"
+          ]
+        },
+        {
+          "text": "Flags mail 2.7.1 needing net-smtp from 3.1",
+          "all": [
+            "net-smtp",
+            "mail[^\\n]*2\\.(7|8)"
+          ]
+        },
+        {
+          "text": "Puts File.exists? removal at 3.2",
+          "all": [
+            "File\\.exists\\?",
+            "3\\.2"
+          ],
+          "same_line": true
+        },
+        {
+          "text": "Puts Fixnum removal at 3.2",
+          "all": [
+            "Fixnum",
+            "3\\.2"
+          ],
+          "same_line": true
+        },
+        {
+          "text": "Flags the Struct keyword call at report_builder.rb:28 (3.2)",
+          "all": [
+            "report_builder\\.rb:28"
+          ]
+        },
+        {
+          "text": "Flags lambda(&block) at :36 as raising on 3.3",
+          "all": [
+            "lambda",
+            "3\\.3"
+          ],
+          "same_line": true
+        },
+        {
+          "text": "Flags the spec asserting a nil:NilClass NoMethodError message (3.3 format change)",
+          "all": [
+            "report_builder_spec\\.rb:11|nil:NilClass"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "legacy-193-to-23",
+      "prompt": "We maintain a Rails 3.2 app still on Ruby 1.9.3; its Gemfile.lock is in evals/files/legacy-193. First goal: Ruby 2.3. What will break, in what order should we do it, and how do we run Ruby 1.9.3 and 2.3 in Docker to test? Write the answer to answer.md in the outputs folder.",
+      "expected_output": "Moves rspec 2.12 to 2.14 before 2.3, bumps mysql2 off 0.3.12b5 (TRAP_BEG removed in 2.2), adds test-unit/minitest to the Gemfile (2.2), builds 1.9.3 from source because the official 1.9/2.0 images cannot be pulled, uses an OpenSSL 1.0 base for Rubies up to 2.3, and pins Bundler 1.17.3.",
+      "files": [
+        "evals/files/legacy-193"
+      ],
+      "output_file": "answer.md",
+      "assertions": [
+        {
+          "text": "Moves rspec-core 2.12 to 2.14 before reaching 2.3",
+          "all": [
+            "rspec[^\\n]*2\\.14"
+          ]
+        },
+        {
+          "text": "Bumps mysql2 0.3.12b5, which fails to compile on 2.2+ (TRAP_BEG)",
+          "all": [
+            "mysql2",
+            "TRAP_BEG|0\\.3\\.(1[3-9]|2\\d)|0\\.[45]\\."
+          ]
+        },
+        {
+          "text": "Adds test-unit / minitest to the Gemfile (left the stdlib in 2.2)",
+          "all": [
+            "test-unit"
+          ]
+        },
+        {
+          "text": "Says the official ruby:1.9/2.0 images cannot be pulled and 1.9.3 must be built from source",
+          "all": [
+            "from source|compile[sd]? ruby|build[s]? ruby",
+            "manifest|can.?not be pulled|can.t (be )?pull|no longer (be )?pull|v1 manifest|containerd"
+          ]
+        },
+        {
+          "text": "Uses an OpenSSL 1.0 base for Rubies up to 2.3",
+          "all": [
+            "OpenSSL 1\\.0"
+          ]
+        },
+        {
+          "text": "Pins Bundler 1.17.3 for the old Rubies",
+          "all": [
+            "1\\.17\\.3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "diagnose-34-boot",
+      "prompt": "We bumped our Rails 7.0 app from Ruby 3.3 to 3.4 and now `bin/rails s` dies with `cannot load such file -- mutex_m` and `bin/rails g model Foo` dies with `uninitialized constant DidYouMean::SPELL_CHECKERS (NameError)` from thor/error.rb. The Gemfile.lock is in evals/files/rails70-34. Explain both causes and the minimal fix, and write it to fix.md in the outputs folder.",
+      "expected_output": "mutex_m (and base64, bigdecimal) became bundled gems in 3.4 and Active Support 7.0 requires them without declaring them: add them to the Gemfile (or move to Active Support 7.1+). Thor 1.1.0 calls DidYouMean::SPELL_CHECKERS.merge!, removed in 3.4: move to thor >= 1.2.0.",
+      "files": [
+        "evals/files/rails70-34"
+      ],
+      "output_file": "fix.md",
+      "assertions": [
+        {
+          "text": "Adds mutex_m to the Gemfile (bundled gem in 3.4)",
+          "all": [
+            "gem [\\x27\"]mutex_m"
+          ]
+        },
+        {
+          "text": "Also adds base64 and bigdecimal, which Active Support 7.0 requires without declaring",
+          "all": [
+            "base64",
+            "bigdecimal"
+          ]
+        },
+        {
+          "text": "Moves thor to 1.2.0 or later",
+          "all": [
+            "thor[^\\n]*1\\.2"
+          ]
+        },
+        {
+          "text": "Names Active Support 7.1+ as the version that declares these gems",
+          "all": [
+            "7\\.1"
+          ]
+        },
+        {
+          "text": "Explains thor calls DidYouMean::SPELL_CHECKERS.merge!, removed in 3.4",
+          "all": [
+            "SPELL_CHECKERS",
+            "merge!"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+defaults: &defaults
+  base_url: https://reports.example.com
+  rates_url: https://rates.example.com/today.json
+  started_on: 2021-03-01
+
+production:
+  <<: *defaults
+
+test:
+  <<: *defaults
+  base_url: http://localhost:3000
