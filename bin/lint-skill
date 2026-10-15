@@ -1,0 +1,194 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Consistency linter for the ruby-upgrade skill.
+#
+# Catches drift that is easy to introduce by hand and easy to miss in review:
+# file paths in prose that do not exist, files nothing points at, SKILL.md
+# index rows that do not match the disk, gaps in workflow and "Step N"
+# numbering, workflows missing the shared header, a broken version-guide hop
+# chain, and version-guide entries that are numbered or referenced by number.
+#
+# Usage: ruby bin/lint-skill   (exits 1 on any error)
+
+require "yaml"
+
+# The guides contain non-ASCII text; do not depend on the caller's locale.
+Encoding.default_external = Encoding::UTF_8
+
+ROOT = File.expand_path("..", __dir__)
+SKILL_DIR = File.join(ROOT, "ruby-upgrade")
+
+$errors = []
+
+def err(file, detail)
+  $errors << "#{file.sub("#{ROOT}/", "")}: #{detail}"
+end
+
+def markdown_files
+  Dir.glob(File.join(SKILL_DIR, "**", "*.md")).sort
+end
+
+FENCE = /\A\s*(?:```|~~~)/
+
+# Lines inside a fenced code block are sample output, not prose.
+def each_prose_line(file)
+  in_fence = false
+  File.read(file).each_line.with_index(1) do |line, ln|
+    if line.match?(FENCE)
+      in_fence = !in_fence
+      next
+    end
+    yield(line, ln) unless in_fence
+  end
+end
+
+# ---------------------------------------------------------------------------
+# 1. File-path tokens in prose resolve to real files on disk
+# ---------------------------------------------------------------------------
+PATH_TOKEN = %r{(?:references|workflows|version-guides|templates|examples|scripts)/[A-Za-z0-9_./-]+\.(?:md|rb)}
+
+markdown_files.each do |f|
+  File.read(f).each_line.with_index(1) do |line, ln|
+    next if line.include?(".github/") # CI config of the app being upgraded, not a skill path
+
+    line.scan(PATH_TOKEN) do |token|
+      next if token.include?("X.Y") # placeholder, e.g. version-guides/upgrade-X.Y-to-X.Z.md
+
+      err(f, "line #{ln}: path `#{token}` does not exist") unless File.exist?(File.join(SKILL_DIR, token))
+    end
+  end
+end
+
+# ---------------------------------------------------------------------------
+# 2. No orphaned files: every one has an inbound pointer from another file
+# ---------------------------------------------------------------------------
+corpus = markdown_files.map { |f| [f, File.read(f)] }
+
+%w[references workflows version-guides templates examples scripts].each do |dir|
+  Dir.glob(File.join(SKILL_DIR, dir, "*.{md,rb}")).sort.each do |file|
+    base = File.basename(file)
+    mentioned = corpus.any? { |f, content| f != file && content.include?(base) }
+    err(file, "orphaned: no other file in the skill points at it") unless mentioned
+  end
+end
+
+# ---------------------------------------------------------------------------
+# 3. SKILL.md lists exactly the files on disk
+# ---------------------------------------------------------------------------
+skill_md = File.join(SKILL_DIR, "SKILL.md")
+skill_text = File.read(skill_md)
+
+%w[workflows references examples version-guides templates scripts].each do |dir|
+  on_disk = Dir.glob(File.join(SKILL_DIR, dir, "*.{md,rb}")).map { |f| File.basename(f) }.sort
+  listed = skill_text.scan(%r{`#{dir}/([A-Za-z0-9_./-]+\.(?:md|rb))`}).flatten.sort.uniq
+
+  (on_disk - listed).each { |missing| err(skill_md, "#{dir}/#{missing} exists on disk but is not listed in SKILL.md") }
+  (listed - on_disk).each { |stale| err(skill_md, "SKILL.md lists `#{dir}/#{stale}` but the file does not exist on disk") }
+end
+
+# ---------------------------------------------------------------------------
+# 4. Workflows are numbered 00..NN with no gaps, and Step headers run 1..N
+# ---------------------------------------------------------------------------
+workflows = Dir.glob(File.join(SKILL_DIR, "workflows", "*.md")).sort
+numbers = workflows.map { |f| File.basename(f)[/\A(\d{2})-[a-z0-9-]+-workflow\.md\z/, 1] }
+
+workflows.zip(numbers).each do |f, n|
+  err(f, "filename doesn't match NN-name-workflow.md") if n.nil?
+end
+found = numbers.compact.map(&:to_i)
+expected = (0...found.length).to_a
+err(File.join(SKILL_DIR, "workflows"), "workflow numbers are #{found.inspect}, expected #{expected.inspect}") unless found == expected
+
+workflows.each do |f|
+  steps = File.read(f).scan(/^(?:##|###)\s+Step (\d+)[:\s]/).flatten.map(&:to_i)
+  next if steps.empty?
+
+  want = (1..steps.length).to_a
+  err(f, "step headers are #{steps.inspect}, expected #{want.inspect}") unless steps == want
+end
+
+# ---------------------------------------------------------------------------
+# 5. Every workflow opens with the shared header, in order
+# ---------------------------------------------------------------------------
+HEADER = [
+  /\A# Workflow (\d{2}): .+\n/,
+  /\*\*Purpose:\*\* /,
+  /\*\*When to use:\*\* /,
+  /^## Inputs$/,
+  /^## Outputs$/,
+  /^## Gates \(must be true before the next workflow that runs\)$/,
+].freeze
+
+workflows.each do |f|
+  text = File.read(f)
+  positions = HEADER.map { |re| text =~ re }
+  if positions.any?(&:nil?)
+    missing = HEADER.zip(positions).select { |_, p| p.nil? }.map { |re, _| re.source }
+    err(f, "workflow header is missing #{missing.join(', ')}")
+  elsif positions != positions.sort
+    err(f, "workflow header sections are out of order (title, Purpose, When to use, Inputs, Outputs, Gates)")
+  elsif text[HEADER.first, 1] != File.basename(f)[0, 2]
+    err(f, "title number #{text[HEADER.first, 1]} does not match the filename")
+  end
+end
+
+# ---------------------------------------------------------------------------
+# 6. SKILL.md frontmatter `name:` matches its directory
+# ---------------------------------------------------------------------------
+frontmatter = skill_text[/\A---\n(.*?)\n---/m, 1]
+if frontmatter.nil?
+  err(skill_md, "missing YAML frontmatter (--- name: ... ---)")
+else
+  name = YAML.safe_load(frontmatter)["name"]
+  err(skill_md, "frontmatter name `#{name}` does not match directory `ruby-upgrade`") unless name == "ruby-upgrade"
+end
+
+# ---------------------------------------------------------------------------
+# 7. Version-guide hop chain is unbroken (each hop's "to" == next hop's "from")
+# ---------------------------------------------------------------------------
+version_key = ->(v) { v.split(".").map(&:to_i) }
+
+hops = Dir.glob(File.join(SKILL_DIR, "version-guides", "*.md")).sort.filter_map do |f|
+  m = File.basename(f).match(/\Aupgrade-(\d+\.\d+(?:\.\d+)?)-to-(\d+\.\d+)\.md\z/)
+  if m.nil?
+    err(f, "filename doesn't match upgrade-<FROM>-to-<TO>.md")
+    next
+  end
+  { file: f, from: m[1], to: m[2] }
+end
+
+hops.sort_by { |h| version_key.call(h[:from]) }.each_cons(2) do |prev, cur|
+  next if prev[:to] == cur[:from]
+
+  err(cur[:file], "hop starts at #{cur[:from]} but #{File.basename(prev[:file])} ends at #{prev[:to]}: gap or overlap in the guide chain")
+end
+
+# ---------------------------------------------------------------------------
+# 8. Version-guide entries are not numbered, and nothing points at them by number
+# ---------------------------------------------------------------------------
+# A number means renumbering every later entry on each insertion. Entries are
+# ordered by their priority section, and cross-references name the heading.
+NUMBERED_HEADING = /\A\#{2,6} \d+[a-z]?\. /
+BY_NUMBER_REF = /\b(?:[Ss]ection|[Ee]ntry|[Ii]tem)s? \#?\d+[a-z]?\b/
+HEADING_LINE = /\A\#{1,6} /
+GUIDES = File.join(SKILL_DIR, "version-guides")
+
+markdown_files.each do |f|
+  each_prose_line(f) do |line, ln|
+    if f.start_with?(GUIDES) && line.match?(NUMBERED_HEADING)
+      err(f, "line #{ln}: numbered heading `#{line.strip}`: drop the number, entries are ordered by priority section")
+    end
+    next if line.match?(HEADING_LINE)
+
+    err(f, "line #{ln}: cross-reference by number (`#{line[BY_NUMBER_REF]}`): name the heading instead") if line.match?(BY_NUMBER_REF)
+  end
+end
+
+if $errors.empty?
+  puts "lint-skill: OK"
+else
+  puts $errors
+  puts "lint-skill: #{$errors.length} error(s)"
+  exit 1
+end
