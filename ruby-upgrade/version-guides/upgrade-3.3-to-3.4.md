@@ -1,38 +1,165 @@
-# Ruby 3.3 → 3.4
+# Ruby 3.3 → 3.4 Upgrade Guide
 
-**Difficulty:** Medium. The Prism parser becomes the default, which is a real behavior-surface change even though it's framed as an internal implementation detail — most code is unaffected, but parser-adjacent tooling and any code relying on old-parser-specific quirks needs checking.
+**Sources:** [NEWS for 3.4.0](https://github.com/ruby/ruby/blob/v3_4_0/NEWS.md); behavior checked in the official `ruby:3.3` and `ruby:3.4` Docker images.
 
-## Prism Becomes the Default Parser
+---
 
-Ruby's default parser switches from the legacy `parse.y`-generated parser to Prism. For the overwhelming majority of application code, this is invisible — Prism parses standard Ruby syntax identically. The real exposure is:
+## Overview
 
-1. **Gems or internal tools that introspect Ruby source directly** (via `Ripper`, `RubyVM::AbstractSyntaxTree`, or similar) may see different AST shapes under Prism than they did under the legacy parser. Check any such gem's changelog for explicit Prism-compatibility notes.
-2. **Extremely obscure syntax edge cases** that the legacy parser accepted somewhat by accident (undocumented, ambiguous-but-tolerated constructs) may now raise a `SyntaxError` under Prism's stricter parsing. Rare in well-formed application code; more likely in old metaprogramming-heavy gems.
+- **Twelve default gems become bundled gems.** Under Bundler they must be in the Gemfile, and old gems (Active Support 7.0 among them) require them without declaring them: the main boot breaker of this hop.
+- **Old Thor fails to load**, which takes down every CLI built on it.
+- **Error messages, backtraces and `Hash#inspect` change format**, which breaks tests that assert on them.
+- **Prism becomes the default parser.**
 
-**How to check:** the boot smoke test (Workflow 05) and a full test-suite run are the practical way to catch this — there is no useful static grep for "syntax the old parser tolerated that the new one won't," since by definition it's whatever the old parser happened to accept.
+---
 
-## Twelve Default Gems Become Bundled Gems
+## Breaking Changes
 
-`mutex_m`, `getoptlong`, `base64`, `bigdecimal`, `observer`, `abbrev`, `resolv-replace`, `rinda`, `drb`, `nkf`, `syslog` and `csv`. Under Bundler each loads only if the Gemfile or a gemspec lists it, so `require "csv"` (or an old gem's `require "bigdecimal"`) raises `LoadError` on boot. Ruby 3.3 warned about each one; add every gem those warnings named to the Gemfile, pinned to the line 3.3 ships if an old dependency needs it.
+### 🔴 HIGH PRIORITY
 
-## Error Messages and `Hash#inspect` Change Format
+#### Twelve Default Gems Become Bundled Gems
 
-Error messages and backtraces quote with a single quote instead of a backtick (`undefined method 'foo'`) and show the class before the method (`'Foo#bar'`). `Hash#inspect` prints `{user: 1}` for symbol keys and `{"user" => 1}` (with spaces) for others. Tests that assert on either text fail; grep the suite for the old forms (a backtick in an expected error message, `=>` with no spaces in an expected `inspect`).
+**What Changed:**
+`csv`, `base64`, `bigdecimal`, `mutex_m`, `observer`, `abbrev`, `getoptlong`, `drb`, `nkf`, `syslog`, `resolv-replace` and `rinda` are installed with Ruby but, under Bundler, load only if the Gemfile or a gemspec lists them: `LoadError: cannot load such file -- mutex_m`. Active Support 7.0.8, for example, requires `mutex_m`, `bigdecimal` and `base64` without declaring them; 7.1.0 declares them.
 
-## `it` Refers to the First Block Parameter
+**Detection:**
+Ruby 3.3 under Bundler 2.5+ warned about each one (see "Warnings for 3.4's Bundled Gems Need Bundler 2.5" in `version-guides/upgrade-3.2-to-3.3.md`). Without those warnings:
+```bash
+grep -rnE "require ['\"](csv|base64|bigdecimal|mutex_m|observer|abbrev|getoptlong|drb|nkf|syslog|resolv-replace|rinda)['\"/]" app lib config $(bundle show --paths)
+```
 
+**Fix:**
+```ruby
+# Gemfile: the ones the app or its gems require
+gem "base64"
+gem "bigdecimal"
+gem "mutex_m"
+```
+Add them on 3.3, where they are harmless. If an old dependency pins an old line of one of them (`bigdecimal` 1.x, say), pin the Gemfile entry to a version that still builds on 3.4.
+
+#### Thor Before 1.2.0 Fails to Load
+
+**What Changed:**
+`DidYouMean::SPELL_CHECKERS[]=` and `.merge!` are removed. Thor 1.1.0 and earlier call `merge!` when `thor` is required, so they raise `NameError: uninitialized constant DidYouMean::SPELL_CHECKERS`, and every command built on Thor (Rails generators, many gem CLIs) fails. Checked: Thor 1.1.0 fails on 3.4, 1.2.0 loads.
+
+**Detection:**
+```bash
+grep -E "^    thor \(" Gemfile.lock
+```
+
+**Fix:**
+```ruby
+# Gemfile
+gem "thor", ">= 1.2.0"
+```
+If another gem caps Thor below 1.2, that gem needs a newer release first.
+
+### 🟡 MEDIUM PRIORITY
+
+#### Error Messages and Backtraces Change Format
+
+**What Changed:**
+Messages and backtraces quote with a single quote instead of a backtick (``undefined method `foo'`` becomes `undefined method 'foo'`), and backtraces show the class before the method (`in 'Object#foo'` instead of ``in `foo'``). Tests that assert on message or backtrace text fail.
+
+**Detection:**
+```bash
+grep -rn "undefined method \`" spec test
+grep -rnE "in \`[a-z_]+'" spec test
+```
+
+**Fix:**
+```ruby
+# BEFORE
+expect { call }.to raise_error(NoMethodError, "undefined method `name' for nil")
+
+# AFTER: accept either quote
+expect { call }.to raise_error(NoMethodError, /undefined method .name. for nil/)
+```
+
+#### `Hash#inspect` Changes Format
+
+**What Changed:**
+Symbol keys print as `{user: 1}` and other keys get spaces around `=>`: `{"user" => 1}`. Tests and snapshots that compare `inspect` output (or string-interpolated hashes) fail.
+
+**Detection:**
+```bash
+grep -rnE "\{:[a-z_]+=>|\"=>" spec test
+```
+
+**Fix:** compare the hash itself instead of its text; regenerate snapshots on 3.4.
+
+#### Prism Becomes the Default Parser
+
+**What Changed:**
+Ruby parses source with Prism instead of `parse.y`. Standard code parses the same. Code that relied on something the old parser accepted by accident can raise `SyntaxError`, and tools that walk Ruby's AST (`Ripper`, `RubyVM::AbstractSyntaxTree`) can see different shapes.
+
+**Detection:** the boot smoke test and the full suite; there is no grep for "syntax the old parser tolerated". For tools, check the changelog of every linter, formatter or code generator that runs in the build.
+
+**Fix:** fix the reported syntax. `ruby --parser=parse.y` runs the old parser while a tool catches up.
+
+### 🟢 LOW PRIORITY
+
+#### Mutating a String Literal Warns
+
+**What Changed:**
+In a file without the `frozen_string_literal` comment, mutating a string literal warns under `-W:deprecated`: `literal string will be frozen in the future`. Nothing breaks yet.
+
+**Fix:**
+```ruby
+# BEFORE
+buffer = ""
+buffer << "line"
+
+# AFTER
+buffer = +""
+buffer << "line"
+```
+
+#### `it` Refers to the First Block Parameter (Additive)
+
+**What Changed:**
 `[1, 2].map { it * 2 }` works. A method named `it` called with no arguments inside a block with no parameters now means the parameter instead; 3.3 warned about these.
 
-## Mutating a String Literal Warns
+#### `Net::HTTP` Deprecated Constants Removed
 
-In a file without the `frozen_string_literal` comment, mutating a string literal (`"a" << "b"`) emits a deprecation warning under `-W:deprecated`. Nothing breaks yet; the warnings name the call sites to fix (`+"a"` or `.dup`) before a future Ruby freezes literals by default.
+**What Changed:**
+`Net::HTTPSuccessCode`, `Net::HTTPRetriableCode`, `Net::HTTPClientErrorCode`, `Net::HTTPServerErrorCode`, `Net::HTTPFatalErrorCode`, `Net::HTTPRedirectionCode`, `Net::HTTPInformationCode`, `Net::HTTP::ProxyMod`, `Net::NetPrivate::HTTPRequest`, `Net::HTTPResponseReceiver` and `Net::HTTPResponceReceiver` raise `NameError`. They were deprecated in 2012.
 
-## URI Defaults to an RFC 3986 Parser
+**Fix:** `Net::HTTPSuccess`, `Net::HTTPClientError` and the other response classes.
 
+#### URI Defaults to an RFC 3986 Parser
+
+**What Changed:**
 `URI::DEFAULT_PARSER` is now `URI::RFC3986_Parser`, so a URI the RFC 2396 parser accepted can parse differently. Code that depends on the old parsing can use `URI::RFC2396_Parser.new` explicitly.
+
+#### `Float()` and `String#to_f` Accept a Missing Decimal Part
+
+**What Changed:**
+`Float("1.")` returns `1.0` instead of raising, and `"1.E-1".to_f` returns `0.1` instead of `1.0`. Validation that relied on `Float()` raising for `"1."` now accepts it.
+
+#### Other Removals
+
+**What Changed:**
+`Refinement#refined_class` is removed (use `#target`), and `Timeout.timeout` rejects negative values.
+
+---
 
 ## What to Check Before Bumping
 
-1. Run the deprecation sweep as usual.
-2. If any gem in the dependency tree does source introspection (linters, code-generation gems, documentation generators run as part of the build), check its changelog for Prism-related notes before assuming it's a no-op.
-3. Lean more heavily on the boot smoke test and full suite run for this hop than on any static check — Prism's behavior differences are, by nature, not something you can reliably grep for in advance.
+1. On 3.3, after relocking with Bundler 2.5+, collect the bundled-gem warnings under `bundle exec` and add every gem they name.
+2. Check the locked Thor version (1.2.0 or later).
+3. Grep the suite for asserted error messages, backtraces and `inspect` output.
+4. Check that every linter and code generator in the build has a release that knows 3.4 (see `references/known-gotchas-reference.md`, "A pinned linter/analyzer rejects the *new* Ruby").
+
+## Common Issues (Quick Reference)
+
+| Symptom | See |
+|---------|-----|
+| `LoadError: cannot load such file -- mutex_m` (or `csv`, `base64`, `bigdecimal`, `drb`, ...) | "Twelve Default Gems Become Bundled Gems": add the gem |
+| `NameError: uninitialized constant DidYouMean::SPELL_CHECKERS` from `thor/error.rb` | "Thor Before 1.2.0 Fails to Load": Thor 1.2.0+ |
+| An expected message has a backtick where 3.4 prints `'` | "Error Messages and Backtraces Change Format": accept either quote |
+| An expected `{:a=>1}` now prints `{a: 1}` | "`Hash#inspect` Changes Format": compare the hash |
+| `SyntaxError` in code that parsed on 3.3 | "Prism Becomes the Default Parser": fix the syntax, `--parser=parse.y` meanwhile |
+| `warning: literal string will be frozen in the future` | "Mutating a String Literal Warns": `+""` or `.dup` |
+| `NameError: uninitialized constant Net::HTTPSuccessCode` | "`Net::HTTP` Deprecated Constants Removed": `Net::HTTPSuccess` |
+| `RuboCop found unknown Ruby version: 3.4` | `references/known-gotchas-reference.md`: bump the analyzer |
