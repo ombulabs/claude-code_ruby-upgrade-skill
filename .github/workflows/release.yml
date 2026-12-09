@@ -2,7 +2,8 @@ name: Release
 
 # On a PR: fail if plugin files changed since the last release tag without a
 # version bump in plugin.json. On main: the same check, then tag and release
-# the new version. See RELEASING.md.
+# the new version. The check lives in ombulabs/claude-skills, shared by every
+# skill repo. See RELEASING.md.
 
 on:
   push:
@@ -10,7 +11,7 @@ on:
   pull_request:
 
 permissions:
-  contents: read
+  contents: write
 
 # One run per ref at a time, so a push to main checks against the tag the
 # previous push's release created, not the one before it.
@@ -19,30 +20,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  version:
+  release:
     runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.check.outputs.tag }}
-      release: ${{ steps.check.outputs.release }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # tags and history, to diff against the last release
-      - uses: ruby/setup-ruby@v1
+      - uses: ombulabs/claude-skills/.github/actions/plugin-release@feature/release-tags
         with:
-          ruby-version: "3.3"
-      - run: ruby bin/check-version-bump --self-test
-      - id: check
-        run: ruby bin/check-version-bump --manifest .claude-plugin/plugin.json --watch ruby-upgrade/,.claude-plugin/ --tag-prefix v
-
-  release:
-    needs: version
-    if: github.event_name == 'push' && needs.version.outputs.release == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.version.outputs.tag }}
-        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          manifest: .claude-plugin/plugin.json
+          watch: ruby-upgrade/,.claude-plugin/

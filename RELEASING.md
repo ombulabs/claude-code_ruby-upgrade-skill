@@ -9,9 +9,9 @@ Claude Code decides whether an installed plugin is stale from `version` in `.cla
 ## How it works
 
 1. **In your PR**, change the skill and bump `version` in `.claude-plugin/plugin.json` (`X.Y.Z`, no `v`).
-2. **CI checks the bump** (`.github/workflows/release.yml`, which runs `bin/check-version-bump`). If anything under `ruby-upgrade/` or `.claude-plugin/` changed since the last release tag and the version did not move past it, the check fails. Changes to the README, `evals/`, `bin/`, CLAUDE.md or CI need no bump.
+2. **CI checks the bump** (`.github/workflows/release.yml`, using the shared `plugin-release` action from [`ombulabs/claude-skills`](https://github.com/ombulabs/claude-skills)). If anything under `ruby-upgrade/` or `.claude-plugin/` changed since the last release tag and the version did not move past it, the check fails. Changes to the README, `evals/`, `bin/`, CLAUDE.md or CI need no bump.
 3. **On merge to `main`**, CI creates the tag `vX.Y.Z` and a GitHub release with notes generated from the merged PRs. A merge that does not bump the version releases nothing.
-4. **The marketplace follows.** The plan is for a scheduled job in [`ombulabs/claude-skills`](https://github.com/ombulabs/claude-skills) to point this plugin's entry at the latest release tag, so users get it on `/plugin marketplace update ombulabs-ai`. Until that lands, the plugin is not listed in the marketplace (its sync job follows `main` SHAs and does not include this repo) and is installed by hand as the README shows.
+4. **The marketplace follows.** A scheduled job in [`ombulabs/claude-skills`](https://github.com/ombulabs/claude-skills) pins this plugin's entry to the latest release (`ref` = tag, `sha` = its commit), so users get it on `/plugin marketplace update ombulabs-ai`.
 
 Pushing skill changes straight to `main` without a bump makes the Release workflow fail on `main`, so the miss shows up as a red check instead of a silent stale release.
 
@@ -29,7 +29,7 @@ While the version is `0.x`, breaking changes go in a MINOR bump.
 
 ## Checking a release shipped
 
-Once the plugin is listed in the marketplace and the sync job has run, in a scratch directory:
+After the sync job has run, in a scratch directory:
 
 ```
 /plugin marketplace update ombulabs-ai
