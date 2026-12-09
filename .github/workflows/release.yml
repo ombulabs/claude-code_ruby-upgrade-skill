@@ -50,4 +50,3 @@ jobs:
         with:
           manifest: .claude-plugin/plugin.json
           watch: ruby-upgrade/,.claude-plugin/
-
