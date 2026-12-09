@@ -3,7 +3,7 @@ name: Release
 # On a PR: fail if plugin files changed since the last release tag without a
 # version bump in plugin.json. On main: the same check, then tag and release
 # the new version. The check lives in ombulabs/claude-skills, shared by every
-# skill repo. See RELEASING.md.
+# skill repo. See https://github.com/ombulabs/claude-skills/blob/main/RELEASING.md
 
 on:
   push:
