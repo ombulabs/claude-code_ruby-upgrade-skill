@@ -1,6 +1,6 @@
 {
   "name": "ruby-upgrade",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Plan and execute Ruby version upgrades one minor version at a time, following FastRuby.io methodology",
   "skills": "./ruby-upgrade/",
   "author": {

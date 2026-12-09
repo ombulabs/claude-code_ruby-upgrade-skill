@@ -11,7 +11,7 @@ description: Plans and executes Ruby version upgrades one minor version at a tim
 - **Purpose:** Plan and execute Ruby interpreter version upgrades, one minor version at a time, from 1.9.3 through 4.0
 - **Skill Type:** Modular with external workflows, version guides, and reference material
 - **Upgrade Strategy:** Sequential only (no version skipping, by default)
-- **Methodology:** FastRuby.io upgrade philosophy — incremental, deprecation-first, verify before moving on — applied to the Ruby interpreter itself rather than to Rails
+- **Methodology:** FastRuby.io upgrade philosophy (incremental, deprecation-first, verify before moving on) applied to the Ruby interpreter itself rather than to Rails
 
 This skill is self-contained. It does not assume you have read or loaded any other skill. If a Ruby version bump is happening as part of a Rails upgrade project, that's useful context, but every step below works from a plain Ruby app's Gemfile and test suite alone.
 
@@ -24,7 +24,7 @@ This skill is self-contained. It does not assume you have read or loaded any oth
 3. **Deprecation warnings before the bump.** Ruby silently accumulates warnings about next-minor removals; turn them on and clear them before touching the Gemfile.
 4. **Gemfile audit for Ruby-floor blockers**, both the kind Bundler can see (declared `required_ruby_version`) and the kind it can't (a gem's actual code calling something the target Ruby removed).
 5. **Boot smoke test on the target Ruby**, because gems can pass every static check and still crash at runtime.
-6. **Test suite as the gate**, at every step — never move to the next step on a red suite.
+6. **Test suite as the gate**, at every step: never move to the next step on a red suite.
 
 ---
 
@@ -56,7 +56,7 @@ The [rails-upgrade skill](https://github.com/ombulabs/claude-code_rails-upgrade-
 ❌ Wrong:   2.7 → 3.2 (skipping 3.0 and 3.1)
 ```
 
-Each minor's own deprecation warnings are what prepare an app for the *next* minor's removals. Skipping 3.0 and 3.1 to jump straight from 2.7 to 3.2 means the 2.7-era warnings for 3.0-era removals never ran, and the 3.0/3.1-era warnings for 3.1/3.2-era removals never ran either — every removal across three minors surfaces simultaneously, at the hop with the least ability to isolate which change broke what.
+Each minor's own deprecation warnings are what prepare an app for the *next* minor's removals. Skipping 3.0 and 3.1 to jump straight from 2.7 to 3.2 means the 2.7-era warnings for 3.0-era removals never ran, and the 3.0/3.1-era warnings for 3.1/3.2-era removals never ran either. Every removal across three minors surfaces simultaneously, at the hop with the least ability to isolate which change broke what.
 
 ### The Exception
 
@@ -64,7 +64,7 @@ Multi-hop is allowed **only when the user explicitly asks for it**, typically be
 
 1. Explain the sequential default and what skipping trades away (see above).
 2. Confirm the user still wants to skip ahead.
-3. Proceed, but raise scrutiny everywhere a single hop's step normally has to catch only one minor's worth of change — Workflow 02's deprecation sweep and Workflow 05's boot smoke test are now standing in for *every skipped hop's* changes at once, not just one, so treat any warning or failure there as potentially compound (multiple independent causes bundled into one error message) rather than assuming a single root cause.
+3. Proceed, but raise scrutiny everywhere a single hop's step normally has to catch only one minor's worth of change. Workflow 02's deprecation sweep and Workflow 05's boot smoke test are now standing in for *every skipped hop's* changes at once, not just one, so treat any warning or failure there as potentially compound (multiple independent causes bundled into one error message) rather than assuming a single root cause.
 
 ---
 
@@ -87,7 +87,7 @@ Multi-hop is allowed **only when the user explicitly asks for it**, typically be
 | 3.3.x | 3.4.x | Prism becomes the default parser; 12 default gems become bundled (`csv`, `base64`, `bigdecimal`, ...); error message quotes and `Hash#inspect` change; `it` added |
 | 3.4.x | 4.0.x | **Major.** No 3.5-3.9 exists. `ostruct`, `logger`, `benchmark`, `pstore` and six more become bundled gems; `cgi` leaves the default gems; `Kernel#open` with `|` no longer spawns |
 
-This table is for rough hop-distance planning only. Always check the specific version's own release notes and `NEWS.md` for the authoritative removal list before relying on anything here — Ruby's release notes are the ground truth, this table is a map, not the territory.
+This table is for rough hop-distance planning only. Always check the specific version's own release notes and `NEWS.md` for the authoritative removal list before relying on anything here. Ruby's release notes are the ground truth, this table is a map, not the territory.
 
 ---
 
