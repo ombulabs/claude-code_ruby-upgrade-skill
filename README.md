@@ -75,6 +75,22 @@ A gem's `required_ruby_version` is a claim. `bundle install` succeeding says not
 4. Run `bin/lint-skill`
 5. Submit a pull request
 
+### Evals
+
+`evals/` holds the test cases used to measure the skill with the [skill-creator](https://github.com/anthropics/skills/tree/main/skills/skill-creator) eval loop. It sits outside `ruby-upgrade/`, so it is not installed with the skill.
+
+- `evals/evals.json`: three prompts, each with the output file it asks for and the assertions that output must meet (plan a 2.7 → 3.3 upgrade, take a 1.9.3 app to 2.3, diagnose a Rails 7.0 app that stopped booting on Ruby 3.4).
+- `evals/files/`: small made-up apps and lockfiles the prompts run against, each with known breakages planted in it.
+- `evals/grade.rb`: checks every run's output against the assertions and writes the `grading.json` that skill-creator's viewer and benchmark read.
+
+Run the prompts with skill-creator, once with the skill and once without, then grade the iteration:
+
+```bash
+ruby evals/grade.rb WORKSPACE/iteration-N
+```
+
+The grader expects each output at `WORKSPACE/iteration-N/eval-<name>/<configuration>/run-<n>/outputs/<output_file>`. If your change teaches the skill something new, add an assertion for it, so the next run shows whether the fix reaches the output.
+
 ### Guidelines
 
 - Base every claim on primary sources: the Ruby release's `NEWS.md` and release notes, and the gem's own changelog

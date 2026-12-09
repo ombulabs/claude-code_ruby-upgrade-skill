@@ -6,6 +6,7 @@ This file captures the conventions to follow when working in this repo. They mat
 
 - `bin/lint-skill` checks the skill's consistency: paths in prose exist, no file is orphaned, `SKILL.md` lists exactly the files on disk, workflows are numbered `00..NN` without gaps and open with the shared header, `Step N` headers run `1..N`, the version-guide chain has no gaps, guide entries are not numbered or referenced by number, and each guide has the shared sections with a quick-reference table whose rows quote headings that exist. Run it before every commit; CI runs it too. Plain Ruby, no gems.
 - Each script in `ruby-upgrade/scripts/` takes `--self-test`; CI runs them all. The scripts run with the app's Ruby, so check a change with the oldest Ruby the guides cover (`docker run --rm -v "$PWD":/s ruby:2.1 ruby /s/ruby-upgrade/scripts/lock_diff.rb --self-test`, and a source-built 1.9.3 where available).
+- `evals/` holds the skill-creator test cases: prompts and assertions in `evals.json`, made-up fixture apps in `evals/files/`, and `evals/grade.rb`, which grades an iteration (`ruby evals/grade.rb WORKSPACE/iteration-N`). It stays outside `ruby-upgrade/` so it is not shipped with the skill. Fixtures stay synthetic, under the same no-client-names rule as the guides. When a change teaches the skill a new fact, add an assertion for it so the next iteration shows whether it reaches the output.
 
 ## No CHANGELOG
 
